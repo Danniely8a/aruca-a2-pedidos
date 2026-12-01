@@ -16,8 +16,8 @@ export const config = {
   opsJwtSecret: process.env.OPS_JWT_SECRET || `${jwtSecret}:operaciones`,
   opsJwtExpiresIn: process.env.OPS_JWT_EXPIRES_IN || '12h',
   opsAdminNombre: process.env.OPS_ADMIN_NOMBRE || 'Jefe de Almacén',
-  opsAdminEmail: process.env.OPS_ADMIN_EMAIL || 'almacen@arucamaquinarias.com',
-  opsAdminPassword: process.env.OPS_ADMIN_PASSWORD || 'ArucaAlmacen2026*',
+  opsAdminEmail: process.env.OPS_ADMIN_EMAIL || 'humberto@aruca.com',
+  opsAdminPassword: process.env.OPS_ADMIN_PASSWORD || '123456',
   // Impuesto: acepta 0.16 (fracción) o 16 (porcentaje) → se normaliza a fracción
   taxRate: (() => {
     const v = int(process.env.TAX_RATE, 0.16);

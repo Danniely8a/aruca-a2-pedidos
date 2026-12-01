@@ -24,11 +24,6 @@ export default function OrderCard({ pedido, esJefe, onAsignar }) {
         </div>
       </div>
 
-      <div className="ops-order-card-client">{pedido.cliente?.nombre}</div>
-      {pedido.cliente?.codigo && (
-        <div className="muted ops-small">{pedido.cliente.codigo}</div>
-      )}
-
       <div className="ops-order-card-seller">
         <span>Vendedor</span>
         <strong>{pedido.vendedor?.nombre || '—'}</strong>

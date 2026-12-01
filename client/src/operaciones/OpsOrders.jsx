@@ -44,7 +44,7 @@ function AsignarModal({ pedido, operarios, onClose, onAssigned }) {
         <div className="modal-head">
           <div>
             <h3>Asignar pedido</h3>
-            <p className="muted">{pedido.numero} · {pedido.cliente?.nombre}</p>
+            <p className="muted">{pedido.numero}</p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose}>
             ×
@@ -191,7 +191,7 @@ export default function OpsOrders() {
       <div className="toolbar ops-toolbar">
         <input
           className="input search"
-          placeholder="Buscar por número o cliente…"
+          placeholder="Buscar por número…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -253,7 +253,6 @@ export default function OpsOrders() {
                 <tr>
                   <th>Documento</th>
                   <th>Fecha</th>
-                  <th>Cliente</th>
                   <th>Vendedor</th>
                   <th>Artículos</th>
                   <th>Operario</th>
@@ -271,12 +270,6 @@ export default function OpsOrders() {
                       </Link>
                     </td>
                     <td>{formatFecha(p.fecha)}</td>
-                    <td>
-                      {p.cliente?.nombre}
-                      {p.cliente?.codigo && (
-                        <div className="muted ops-small">{p.cliente.codigo}</div>
-                      )}
-                    </td>
                     <td>{p.vendedor?.nombre || '—'}</td>
                     <td>
                       <strong>{p.items_validados}/{p.items_total}</strong>

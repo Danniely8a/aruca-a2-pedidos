@@ -506,12 +506,6 @@ async function getOrderForActor(orderId, actor) {
     estado: h.estado_ops || 'pendiente',
     fase,
     observacion: h.observacion || '',
-    cliente: {
-      codigo: h.cliente_codigo || '',
-      nombre: h.cliente_nombre || 'Cliente no encontrado',
-      telefono: h.cliente_telefono || '',
-      direccion: h.cliente_direccion || ''
-    },
     vendedor: {
       codigo: h.vendedor_codigo || '',
       nombre: h.vendedor_nombre || h.vendedor_codigo || '—'
@@ -909,8 +903,7 @@ async function listOrders({
                else coalesce(o.estado, 'pendiente')
              end = $2)
         and ($3::text = ''
-             or t.trn_documento ilike $3
-             or c.cli_descripcion ilike $3)
+             or t.trn_documento ilike $3)
         and ($4::boolean is not true
              or exists (select 1 from app_operaciones_items f
                          where f.operacion_id = o.id and f.faltante))
@@ -972,10 +965,6 @@ async function listOrders({
       operacion_id: r.operacion_id ? Number(r.operacion_id) : null,
       operario_id: r.operario_id ? Number(r.operario_id) : null,
       operario_nombre: r.operario_nombre || null,
-      cliente: {
-        codigo: r.cliente_codigo || '',
-        nombre: r.cliente_nombre || 'Cliente no encontrado'
-      },
       vendedor: {
         codigo: r.vendedor_codigo || '',
         nombre: r.vendedor_nombre || r.vendedor_codigo || '—'
@@ -1071,7 +1060,6 @@ async function getReports({ desde, hasta, operarioId = null } = {}) {
   const pedidosMap = pedidos.map((p) => ({
     numero: p.numero,
     fecha: p.fecha,
-    cliente: p.cliente || 'Cliente no encontrado',
     vendedor: p.vendedor_nombre || p.vendedor_codigo || '—',
     vendedor_codigo: p.vendedor_codigo || '',
     operario: p.operario || 'Sin operario',

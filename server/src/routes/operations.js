@@ -261,4 +261,13 @@ router.get(
   })
 );
 
+router.get(
+  '/corte',
+  requireJefe,
+  asyncHandler(async (req, res) => {
+    const corte = await store.corteTurnos({ fecha: req.query.fecha });
+    res.json(corte);
+  })
+);
+
 export default router;

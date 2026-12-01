@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { opsApi } from './api.js';
+import CorteTurno from '../components/CorteTurno.jsx';
 import {
   EstadoOps,
   FaltanteTag,
@@ -111,6 +112,8 @@ export default function OpsReports() {
         </button>
       </div>
 
+      <CorteTurno request={opsApi} endpoint="/api/operaciones/corte" />
+
       <div className="cards dashboard-stats">
         <div className="card stat stat-card">
           <span className="stat-icon stat-icon-blue">PE</span>
@@ -174,7 +177,6 @@ export default function OpsReports() {
               <thead>
                 <tr>
                   <th>Documento</th>
-                  <th>Cliente</th>
                   <th>Vendedor</th>
                   <th>Operario</th>
                   <th>Estado</th>
@@ -192,7 +194,6 @@ export default function OpsReports() {
                       <strong>{p.numero}</strong>
                       <div className="muted ops-small">{formatFecha(p.fecha)}</div>
                     </td>
-                    <td data-label="Cliente">{p.cliente}</td>
                     <td data-label="Vendedor">{p.vendedor || '—'}</td>
                     <td data-label="Operario">{p.operario}</td>
                     <td data-label="Estado">

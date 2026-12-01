@@ -20,6 +20,15 @@ const pad = (n) => String(n).padStart(6, '0');
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const round4 = (n) => Math.round((Number(n) + Number.EPSILON) * 10000) / 10000;
 
+const corteVacio = (fecha) => ({
+  fecha,
+  turnos: [
+    { id: 'manana', etiqueta: '7:00 am – 12:00 pm', pedidos: [], total: 0 },
+    { id: 'tarde', etiqueta: '12:00 pm – 4:00 pm', pedidos: [], total: 0 }
+  ],
+  fuera_turno: 0
+});
+
 const normalizar = (s) =>
   String(s || '')
     .normalize('NFD')
@@ -1335,6 +1344,72 @@ export const arcStore = {
         pedidos: aNumero(x.pedidos),
         total: round2(aNumero(x.total))
       }))
+    };
+  },
+
+  // Corte de turno: pedidos de un día separados en 7am–12pm y 12pm–4pm,
+  // con su vendedor, para cuadrar el turno.
+  async corteTurnos({ fecha, vendedorId = null } = {}) {
+    const fechaSel = String(fecha || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaSel)) {
+      const err = new Error('Indica una fecha válida (AAAA-MM-DD)');
+      err.status = 400;
+      throw err;
+    }
+
+    const params = [fechaSel, config.reportTimezone];
+    const where = [
+      't.trn_tipo = 10',
+      '(t.trn_fechaemision at time zone $2)::date = $1::date'
+    ];
+
+    if (vendedorId) {
+      const codigo = await codigoVendedorPorUsuario(vendedorId);
+      if (!codigo) return corteVacio(fechaSel);
+      params.push(codigo);
+      where.push(`t.trn_vendedorasignado = $${params.length}`);
+    }
+
+    const { rows } = await q(
+      `select t.trn_documento as numero,
+              to_char(t.trn_fechaemision at time zone $2, 'YYYY-MM-DD HH24:MI') as fecha,
+              extract(hour from (t.trn_fechaemision at time zone $2))::int as hora,
+              t.trn_vendedorasignado as vendedor_codigo,
+              coalesce(v.vnd_descripcion, t.trn_vendedorasignado) as vendedor
+         from arc_transacciones t
+         left join arc_vendedores v on v.vnd_codigo = t.trn_vendedorasignado
+        where ${where.join(' and ')}
+        order by v.vnd_descripcion nulls last, t.trn_fechaemision`,
+      params
+    );
+
+    const aPedido = (r) => ({
+      numero: r.numero,
+      fecha: r.fecha,
+      vendedor: r.vendedor || 'Sin vendedor',
+      vendedor_codigo: r.vendedor_codigo || '',
+      estado: Number(r.estado)
+    });
+    const manana = rows.filter((r) => Number(r.hora) >= 7 && Number(r.hora) < 12);
+    const tarde = rows.filter((r) => Number(r.hora) >= 12 && Number(r.hora) < 16);
+
+    return {
+      fecha: fechaSel,
+      turnos: [
+        {
+          id: 'manana',
+          etiqueta: '7:00 am – 12:00 pm',
+          pedidos: manana.map(aPedido),
+          total: manana.length
+        },
+        {
+          id: 'tarde',
+          etiqueta: '12:00 pm – 4:00 pm',
+          pedidos: tarde.map(aPedido),
+          total: tarde.length
+        }
+      ],
+      fuera_turno: rows.length - manana.length - tarde.length
     };
   },
 

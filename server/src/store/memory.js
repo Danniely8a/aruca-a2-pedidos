@@ -451,6 +451,68 @@ export const memoryStore = {
     };
   },
 
+  async corteTurnos({ fecha, vendedorId = null } = {}) {
+    const fechaSel = String(fecha || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaSel)) {
+      const err = new Error('Indica una fecha válida (AAAA-MM-DD)');
+      err.status = 400;
+      throw err;
+    }
+
+    const fmt = (f) => {
+      try {
+        return new Intl.DateTimeFormat('sv-SE', {
+          timeZone: config.reportTimezone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).format(new Date(f));
+      } catch {
+        return new Date(f).toISOString().slice(0, 16).replace('T', ' ');
+      }
+    };
+
+    const lista = pedidos.filter((p) => {
+      const s = fmt(p.fecha);
+      return (
+        s.slice(0, 10) === fechaSel &&
+        (!vendedorId || p.vendedor_id === Number(vendedorId))
+      );
+    });
+    const aPedido = (p) => ({
+      numero: p.numero,
+      fecha: fmt(p.fecha),
+      vendedor: byId(usuarios, p.vendedor_id)?.nombre || 'Sin vendedor',
+      vendedor_codigo: '',
+      estado: Number(p.estado) || 4
+    });
+    const horaDe = (p) => Number(fmt(p.fecha).slice(11, 13)) % 24;
+    const manana = lista.filter((p) => horaDe(p) >= 7 && horaDe(p) < 12);
+    const tarde = lista.filter((p) => horaDe(p) >= 12 && horaDe(p) < 16);
+
+    return {
+      fecha: fechaSel,
+      turnos: [
+        {
+          id: 'manana',
+          etiqueta: '7:00 am – 12:00 pm',
+          pedidos: manana.map(aPedido),
+          total: manana.length
+        },
+        {
+          id: 'tarde',
+          etiqueta: '12:00 pm – 4:00 pm',
+          pedidos: tarde.map(aPedido),
+          total: tarde.length
+        }
+      ],
+      fuera_turno: lista.length - manana.length - tarde.length
+    };
+  },
+
   preciosCero: async () => false,
 
   estados: () => estados,

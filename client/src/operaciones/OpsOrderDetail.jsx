@@ -232,9 +232,7 @@ export default function OpsOrderDetail() {
             ← Volver
           </button>
           <h1>{pedido.numero}</h1>
-          <p className="muted">
-            {pedido.cliente?.nombre} · {formatFechaHora(pedido.fecha)}
-          </p>
+          <p className="muted">{formatFechaHora(pedido.fecha)}</p>
         </div>
         <div className="page-head-tags">
           <EstadoOps fase={pedido.fase} />
@@ -332,12 +330,12 @@ export default function OpsOrderDetail() {
           </div>
           <div className="kv ops-kv">
             <div>
-              <span>Cliente</span>
-              <strong>{pedido.cliente?.nombre}</strong>
+              <span>Documento</span>
+              <strong>{pedido.numero}</strong>
             </div>
             <div>
-              <span>Código</span>
-              <strong>{pedido.cliente?.codigo || '—'}</strong>
+              <span>Fecha</span>
+              <strong>{formatFechaHora(pedido.fecha)}</strong>
             </div>
             <div>
               <span>Vendedor</span>
@@ -345,14 +343,6 @@ export default function OpsOrderDetail() {
                 {pedido.vendedor?.nombre || '—'}
                 {pedido.vendedor?.codigo ? ` (${pedido.vendedor.codigo})` : ''}
               </strong>
-            </div>
-            <div>
-              <span>Teléfono</span>
-              <strong>{pedido.cliente?.telefono || '—'}</strong>
-            </div>
-            <div>
-              <span>Dirección</span>
-              <strong>{pedido.cliente?.direccion || '—'}</strong>
             </div>
             <div>
               <span>Ítems</span>

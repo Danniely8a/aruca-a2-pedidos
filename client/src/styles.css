@@ -3648,3 +3648,42 @@ p {
     overflow: visible;
   }
 }
+
+/* ---------- Corte de turno (7am–12pm / 12pm–4pm) ---------- */
+.corte-card {
+  margin-bottom: 16px;
+}
+.corte-turnos {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.corte-turno {
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.corte-turno-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.corte-turno-head strong {
+  font-size: 0.95rem;
+}
+.corte-fuera {
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .corte-turno {
+    padding: 10px;
+  }
+  .corte-card .card-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

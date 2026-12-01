@@ -198,7 +198,6 @@ export default function OpsHome() {
                 <thead>
                   <tr>
                     <th>Documento</th>
-                    <th>Cliente</th>
                     <th>Vendedor</th>
                     <th>Estado</th>
                     {esJefe && <th>Operario</th>}
@@ -213,12 +212,6 @@ export default function OpsHome() {
                           <strong>{p.numero}</strong>
                         </Link>
                         <div className="muted ops-small">{formatFecha(p.fecha)}</div>
-                      </td>
-                      <td>
-                        {p.cliente?.nombre}
-                        {p.cliente?.codigo && (
-                          <div className="muted ops-small">{p.cliente.codigo}</div>
-                        )}
                       </td>
                       <td>{p.vendedor?.nombre || '—'}</td>
                       <td>

@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { EstadoTag } from './Dashboard.jsx';
 import InformeReporte from '../components/InformeReporte.jsx';
+import CorteTurno from '../components/CorteTurno.jsx';
 
 const isoDia = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
@@ -215,6 +216,8 @@ export default function Reports() {
           </label>
         </div>
       </div>
+
+      <CorteTurno request={api} endpoint="/api/reportes/corte" />
 
       {error && <div className="alert alert-error">{error}</div>}
       {cargando && !datos && <p className="empty">Cargando reportes…</p>}

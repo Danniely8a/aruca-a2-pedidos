@@ -41,4 +41,16 @@ router.get(
   })
 );
 
+router.get(
+  '/reportes/corte',
+  asyncHandler(async (req, res) => {
+    const vendedorId = req.user.rol === 'admin' ? null : req.user.id;
+    const corte = await store.corteTurnos({
+      fecha: req.query.fecha,
+      vendedorId
+    });
+    res.json(corte);
+  })
+);
+
 export default router;

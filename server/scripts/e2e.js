@@ -302,6 +302,11 @@ async function main() {
       Boolean(opsPedido?.vendedor?.nombre),
       JSON.stringify(opsPedido?.vendedor)
     );
+    check(
+      'el listado de operaciones no trae el cliente',
+      !opsLista.data.items?.some((p) => 'cliente' in p),
+      JSON.stringify(opsPedido)
+    );
     const opsDetalle = await req(
       `/api/operaciones/pedidos/${creado.data.pedido.id}`,
       { token: tOps }
@@ -310,6 +315,11 @@ async function main() {
       'detalle de operaciones muestra vendedor',
       Boolean(opsDetalle.data.pedido?.vendedor?.nombre),
       JSON.stringify(opsDetalle.data.pedido?.vendedor)
+    );
+    check(
+      'el detalle de operaciones no trae el cliente',
+      !('cliente' in (opsDetalle.data.pedido || {})),
+      JSON.stringify(opsDetalle.data.pedido)
     );
 
     const asignado = await req(
@@ -429,6 +439,35 @@ async function main() {
         reporteOps.data.pedidos?.find((p) => p.numero === numero)?.vendedor
       ),
       JSON.stringify(reporteOps.data.pedidos?.[0])
+    );
+    check(
+      'ni lista ni reporte muestran el cliente',
+      !reporteOps.data.pedidos?.some((p) => 'cliente' in p),
+      JSON.stringify(reporteOps.data.pedidos?.[0])
+    );
+
+    const corteOps = await req('/api/operaciones/corte?fecha=2026-12-01', {
+      token: tOps
+    });
+    check(
+      'corte de turno en operaciones',
+      corteOps.status === 200 &&
+        Array.isArray(corteOps.data.turnos) &&
+        corteOps.data.turnos.length === 2 &&
+        corteOps.data.turnos[0].id === 'manana' &&
+        corteOps.data.turnos[1].id === 'tarde' &&
+        corteOps.data.fecha === '2026-12-01',
+      JSON.stringify(corteOps.data)
+    );
+    check(
+      'operario no puede ver el corte → 403',
+      (await req('/api/operaciones/corte?fecha=2026-12-01', { token: tPedro }))
+        .status === 403
+    );
+    check(
+      'corte con fecha inválida → 400',
+      (await req('/api/operaciones/corte?fecha=ayer', { token: tOps }))
+        .status === 400
     );
 
     const equipoOps = await req('/api/operaciones/operarios', { token: tOps });
@@ -751,6 +790,44 @@ async function main() {
       'reporte incluye datos de la empresa para el informe',
       Boolean(repAdmin.data?.empresa?.descripcion && repAdmin.data?.empresa?.idfiscal),
       JSON.stringify(repAdmin.data?.empresa)
+    );
+
+    const hoyYmd = new Date().toISOString().slice(0, 10);
+    const corteAdmin = await req(
+      `/api/reportes/corte?fecha=${encodeURIComponent(hoyYmd)}`,
+      { token: tAdmin }
+    );
+    check(
+      'corte de turno para admin',
+      corteAdmin.status === 200 &&
+        corteAdmin.data.fecha === hoyYmd &&
+        Array.isArray(corteAdmin.data.turnos) &&
+        corteAdmin.data.turnos.length === 2 &&
+        corteAdmin.data.turnos[0].id === 'manana' &&
+        corteAdmin.data.turnos[0].etiqueta.includes('7:00') &&
+        corteAdmin.data.turnos[1].id === 'tarde' &&
+        Array.isArray(corteAdmin.data.turnos[0].pedidos),
+      JSON.stringify(corteAdmin.data)
+    );
+    const corteVendedor = await req(
+      `/api/reportes/corte?fecha=${encodeURIComponent(hoyYmd)}`,
+      { token: tCarlos }
+    );
+    check(
+      'corte de turno también para el vendedor',
+      corteVendedor.status === 200 &&
+        corteVendedor.data.turnos?.length === 2,
+      JSON.stringify(corteVendedor.data)
+    );
+    check(
+      'corte de turno sin token → 401',
+      (await req(`/api/reportes/corte?fecha=${encodeURIComponent(hoyYmd)}`))
+        .status === 401
+    );
+    check(
+      'corte de turno con fecha inválida → 400',
+      (await req('/api/reportes/corte?fecha=no-es-fecha', { token: tAdmin }))
+        .status === 400
     );
     check(
       'reporte con series diaria, semanal y mensual',
