@@ -1494,5 +1494,124 @@ export const arcStore = {
     return (await cfg()).preciosCero;
   },
 
+  // Cuentas por cobrar (módulo de almacén/admin). Agrupa por cliente y usa el
+  // saldo en moneda extranjera (dólares) que ya calcula el A2.
+  //   modo 'clientes'  -> lista de clientes con saldo pendiente
+  //   modo 'detalle'   -> documentos de un cliente (cxc_codigo)
+  async listReceivables({ q: termino = '', vendedor = '', clientCode = '' } = {}) {
+    // Documentos base con saldo pendiente (> 0). Se excluyen los cancelados.
+    const base = `
+      from arc_cuentasxcobrar c
+      left join arc_clientes cli on cli.cli_codigo = c.cxc_codigo
+      left join arc_vendedores v on v.vnd_codigo = c.cxc_nrovendedor
+      where c.cxc_saldodocumento > 0`;
+
+    if (clientCode) {
+      const { rows } = await q(
+        `select c.cxc_codigo as client_code,
+                cli.cli_descripcion as client_name,
+                cli.cli_rif as client_rif,
+                cli.cli_telefono as client_phone,
+                c.cxc_numero as document_number,
+                c.cxc_fechaemision as emission_date,
+                c.cxc_fechavencimiento as due_date,
+                c.cxc_montodocumento as amount_ves,
+                c.cxc_saldodocumento as balance_ves,
+                c.cxc_montomonedaext as amount_usd,
+                c.cxc_saldomonedaext as balance_usd,
+                c.cxc_nrovendedor as vendor_code,
+                coalesce(v.vnd_descripcion, c.cxc_nrovendedor) as vendor_name
+           ${base}
+             and c.cxc_codigo = $1
+           order by c.cxc_fechaemision desc`,
+        [clientCode]
+      );
+      if (rows.length === 0) return { client: null, documents: [] };
+
+      const first = rows[0];
+      const totalUsd = rows.reduce((s, r) => s + Number(r.balance_usd || 0), 0);
+      return {
+        client: {
+          client_code: first.client_code,
+          client_name: first.client_name || first.client_code,
+          client_rif: first.client_rif || '',
+          client_phone: first.client_phone || '',
+          vendor_name: first.vendor_name || '',
+          total_documents: rows.length,
+          total_amount_usd: Number(totalUsd.toFixed(2))
+        },
+        documents: rows.map((r) => ({
+          document_number: r.document_number,
+          emission_date: r.emission_date,
+          due_date: r.due_date,
+          amount_ves: Number(r.amount_ves || 0),
+          balance_ves: Number(r.balance_ves || 0),
+          amount_usd: Number(r.amount_usd || 0),
+          balance_usd: Number(r.balance_usd || 0),
+          vendor_name: r.vendor_name || '',
+          // Días de mora: negativo = vencido, positivo = aún vigente.
+          days: r.due_date
+            ? Math.floor(
+                (new Date(r.due_date).getTime() - Date.now()) / 86400000
+              )
+            : 0
+        }))
+      };
+    }
+
+    // Lista de clientes con saldo, con filtro de texto y vendedor.
+    const params = [];
+    let where = '';
+    if (termino) {
+      params.push(`%${termino}%`);
+      where += ` and (cli.cli_descripcion ilike $${params.length} or c.cxc_codigo ilike $${params.length})`;
+    }
+    if (vendedor) {
+      params.push(vendedor);
+      where += ` and c.cxc_nrovendedor = $${params.length}`;
+    }
+
+    const { rows } = await q(
+      `select c.cxc_codigo as client_code,
+              coalesce(cli.cli_descripcion, c.cxc_codigo) as client_name,
+              cli.cli_rif as client_rif,
+              cli.cli_telefono as client_phone,
+              c.cxc_nrovendedor as vendor_code,
+              coalesce(v.vnd_descripcion, c.cxc_nrovendedor) as vendor_name,
+              count(*)::int as total_documents,
+              coalesce(sum(c.cxc_saldomonedaext), 0) as total_usd
+         ${base}${where}
+         group by c.cxc_codigo, cli.cli_descripcion, cli.cli_rif, cli.cli_telefono,
+                  c.cxc_nrovendedor, v.vnd_descripcion
+         order by total_usd desc
+         limit 500`,
+      params
+    );
+
+    return {
+      clients: rows.map((r) => ({
+        client_code: r.client_code,
+        client_name: r.client_name,
+        client_rif: r.client_rif || '',
+        client_phone: r.client_phone || '',
+        vendor_code: r.vendor_code || '',
+        vendor_name: r.vendor_name || '',
+        total_documents: Number(r.total_documents || 0),
+        total_amount_usd: Number(Number(r.total_usd || 0).toFixed(2))
+      }))
+    };
+  },
+
+  // Catálogo de vendedores para el filtro.
+  async listVendedores() {
+    const { rows } = await q(
+      `select vnd_codigo as codigo, vnd_descripcion as nombre
+         from arc_vendedores
+        where vnd_codigo <> '00000'
+        order by vnd_descripcion`
+    );
+    return rows;
+  },
+
   estados: () => ESTADOS.map((e) => e.nombre)
 };

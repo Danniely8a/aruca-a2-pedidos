@@ -4628,3 +4628,111 @@ p {
     align-items: flex-start;
   }
 }
+
+/* ---------- Cuentas por cobrar (A2) ---------- */
+.ops-rx-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+.ops-rx-summary h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+.ops-rx-saldo {
+  text-align: right;
+}
+.ops-rx-saldo strong {
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--azul);
+  font-variant-numeric: tabular-nums;
+}
+.ops-rx-saldo span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.ops-rx-search {
+  margin: 10px 0;
+}
+.ops-rx-search .search {
+  width: 100%;
+}
+.ops-rx-tabnum {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ops-rx-vencido {
+  color: #b91c1c;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ops-rx-porvencer {
+  color: #b45309;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ops-rx-aldia {
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+.ops-rx-clientes {
+  display: flex;
+  flex-direction: column;
+}
+.ops-rx-cliente {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 4px;
+  border: none;
+  border-bottom: 1px solid var(--borde);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.ops-rx-cliente:hover {
+  background: #f6f8fc;
+}
+.ops-rx-cliente-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ops-rx-avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(13, 56, 124, 0.1);
+  color: var(--azul);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.ops-rx-cliente-info strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-rx-cliente-saldo {
+  text-align: right;
+  flex-shrink: 0;
+}
+.ops-rx-cliente-saldo strong {
+  display: block;
+  color: var(--azul);
+  font-variant-numeric: tabular-nums;
+}

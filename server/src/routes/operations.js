@@ -73,6 +73,29 @@ router.get(
   })
 );
 
+// Cuentas por cobrar: solo el jefe de almacén/admin. Ve todos los vendedores.
+router.get(
+  '/cuentas-por-cobrar/vendedores',
+  requireJefe,
+  asyncHandler(async (_req, res) => {
+    const items = await store.listVendedores();
+    res.json({ items });
+  })
+);
+
+router.get(
+  '/cuentas-por-cobrar',
+  requireJefe,
+  asyncHandler(async (req, res) => {
+    const datos = await store.listReceivables({
+      q: req.query.q || '',
+      vendedor: req.query.vendedor || '',
+      clientCode: req.query.client || ''
+    });
+    res.json(datos);
+  })
+);
+
 // Corte del día (o de un rango) para almacén: muestra TODOS los pedidos de
 // todos los vendedores, agrupados por turno (mañana/tarde).
 router.get(

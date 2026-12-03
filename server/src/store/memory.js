@@ -537,6 +537,12 @@ export const memoryStore = {
 
   preciosCero: async () => false,
 
+  // Cuentas por cobrar no existen en modo demo.
+  listReceivables: async ({ clientCode = '' } = {}) =>
+    clientCode ? { client: null, documents: [] } : { clients: [] },
+
+  listVendedores: async () => [],
+
   estados: () => estados,
 
   _data: { usuarios, clientes, productos, pedidos }
