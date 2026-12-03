@@ -51,7 +51,8 @@ export default function ProductoBuscador({
 
   useEffect(() => {
     let cancel = false;
-    const term = categoria || q.trim();
+    // La categoría se filtra en memoria (el A2 no busca por categoría en `q`).
+    const term = q.trim();
     if (!term) {
       setLoading(false);
       setItems([]);
@@ -133,7 +134,23 @@ export default function ProductoBuscador({
         })
         .slice(0, 60);
     }
-    return items;
+    const enCategoria = categoria
+      ? catalogo.filter((p) => p.categoria === categoria)
+      : [];
+    const encontrados = [...items, ...enCategoria].filter(
+      (p) =>
+        (!categoria || p.categoria === categoria) &&
+        // Con categoría, la búsqueda dentro de ella es por descripción o código.
+        (!term ||
+          p.descripcion.toLowerCase().includes(term) ||
+          String(p.codigo || '').toLowerCase().includes(term))
+    );
+    const vistos = new Set();
+    return encontrados.filter((p) => {
+      if (vistos.has(p.id)) return false;
+      vistos.add(p.id);
+      return true;
+    });
   }, [q, items, catalogo, recientesVisibles, categoria]);
 
   useEffect(() => {
@@ -257,6 +274,7 @@ export default function ProductoBuscador({
             onClick={() => {
               setCategoria('');
               setOpen(true);
+              inputRef.current?.focus();
             }}
           >
             Todo
@@ -268,8 +286,8 @@ export default function ProductoBuscador({
               className={`wz-categoria ${categoria === c ? 'is-activa' : ''}`}
               onClick={() => {
                 setCategoria(c);
-                setQ('');
                 setOpen(true);
+                inputRef.current?.focus();
               }}
             >
               {c}
@@ -286,10 +304,8 @@ export default function ProductoBuscador({
               <span>Recientes</span>
             </div>
           )}
-          {!loading && (q.trim() || categoria) && resultados.length === 0 && (
-            <div className="combo-empty">
-              Sin productos para “{q.trim() || categoria}”
-            </div>
+          {!loading && q.trim() && resultados.length === 0 && (
+            <div className="combo-empty">Sin productos para “{q.trim()}”</div>
           )}
           {!loading &&
             resultados.map((p, i) => {
