@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, post } from '../api/client.js';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -7,7 +7,8 @@ import ClienteSelector from '../components/ClienteSelector.jsx';
 import ProductoBuscador from '../components/ProductoBuscador.jsx';
 
 const ETIQUETA_LISTA = { 1: 'Detal', 3: 'Mayor' };
-const PASOS = ['tipo', 'productos', 'cliente', 'revision'];
+const PASOS = ['tipo', 'cliente', 'productos', 'revision'];
+const TITULOS = ['', 'Cliente y condiciones', 'Productos', 'Revisión y envío'];
 
 const nuevoClienteVacio = {
   nombre: '',
@@ -20,7 +21,8 @@ const nuevoClienteVacio = {
   moneda: 'USD'
 };
 
-const money = (currency, n) => `${currency}${Number(n || 0).toFixed(2)}`;
+// Los documentos de A2 siempre se manejan en dólares.
+const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 
 export default function OrderBuilder() {
   const cart = useCart();
@@ -33,8 +35,12 @@ export default function OrderBuilder() {
   const [nuevo, setNuevo] = useState(nuevoClienteVacio);
   const [creando, setCreando] = useState(false);
   const [errorCliente, setErrorCliente] = useState('');
-  // En celular la barra inferior se oculta mientras el buscador muestra resultados.
+  // Producto recién agregado: queda fijo arriba para ajustar la cantidad sin
+  // tener que volver a bajar por la lista.
+  const [reciente, setReciente] = useState(null);
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
+  const [sugerencias, setSugerencias] = useState([]);
+  const topRef = useRef(null);
   const tipo = cart.tipo;
   const esPresupuesto = tipo === 9;
   const nombreTipo = esPresupuesto ? 'presupuesto' : 'pedido';
@@ -82,6 +88,7 @@ export default function OrderBuilder() {
   const enviar = async () => {
     setError('');
     if (!cart.cliente) {
+      setPaso(1);
       setError('Selecciona o registra el cliente del documento.');
       return;
     }
@@ -97,7 +104,7 @@ export default function OrderBuilder() {
         precio: l.precio
       }));
     if (items.length === 0) {
-      setPaso(1);
+      setPaso(2);
       setError('Agrega al menos un producto con cantidad mayor a cero.');
       return;
     }
@@ -111,6 +118,7 @@ export default function OrderBuilder() {
           l.cantidad > Number(l.producto.disponible)
       );
       if (sinDisponible) {
+        setPaso(2);
         setError(
           `"${sinDisponible.producto.descripcion}" solo tiene ${sinDisponible.producto.disponible} disponible(s).`
         );
@@ -154,25 +162,13 @@ export default function OrderBuilder() {
       }
     }
     setError('');
+    setReciente(p.id);
     cart.addItem(p);
   };
 
-  const continuarDesdeProductos = () => {
-    if (cart.lines.filter((l) => l.cantidad > 0).length === 0) {
-      setError('Agrega al menos un producto con cantidad mayor a cero.');
-      return;
-    }
+  const cambiarLista = (nivel) => {
     setError('');
-    setPaso(2);
-  };
-
-  const continuarDesdeCliente = () => {
-    if (!cart.cliente) {
-      setError('Selecciona o registra el cliente del documento.');
-      return;
-    }
-    setError('');
-    setPaso(3);
+    cart.setLista(nivel);
   };
 
   const irA = (indice) => {
@@ -180,13 +176,104 @@ export default function OrderBuilder() {
     setPaso(indice);
   };
 
+  const continuarDesdeCliente = () => {
+    // El alta de un cliente nuevo se confirma con "Registrar cliente".
+    if (modoCliente === 'nuevo' && !cart.cliente) {
+      setError('Completa los datos y toca «Registrar cliente».');
+      return;
+    }
+    if (!cart.cliente) {
+      setError('Selecciona o registra el cliente del documento.');
+      return;
+    }
+    if (cart.cliente.activo === false) {
+      setError('El cliente está inactivo. Actívalo en el A2 para continuar.');
+      return;
+    }
+    irA(2);
+  };
+
+  const continuarDesdeProductos = () => {
+    if (cart.lines.filter((l) => l.cantidad > 0).length === 0) {
+      setError('Agrega al menos un producto con cantidad mayor a cero.');
+      return;
+    }
+    irA(3);
+  };
+
+  const lineas = cart.lines;
+  const productoReciente = lineas.find((l) => l.producto.id === reciente);
+  const otrosProductos = lineas.filter((l) => l.producto.id !== reciente);
+  const itemCount = lineas.length;
   const puedeEnviar =
     !enviando &&
-    cart.lines.length > 0 &&
+    lineas.some((l) => l.cantidad > 0) &&
     Boolean(cart.cliente) &&
     cart.cliente?.activo !== false;
-  const puedeContinuarProductos = cart.lines.length > 0;
   const etiquetaEnviar = esPresupuesto ? 'Enviar presupuesto' : 'Enviar pedido';
+
+  const tarjetaProducto = (l, destacada) => (
+    <div className={`wz-linea ${destacada ? 'is-reciente' : ''}`} key={l.producto.id}>
+      <div className="wz-linea-head">
+        <div>
+          <span className="line-code">{l.producto.codigo}</span>
+          <strong>{l.producto.descripcion}</strong>
+          {l.esEspecial && <span className="tag tag-especial">precio especial</span>}
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          title="Quitar"
+          onClick={() => {
+            cart.removeItem(l.producto.id);
+            if (destacada) setReciente(null);
+          }}
+        >
+          ✕
+        </button>
+      </div>
+      <div className="wz-linea-foot">
+        <div className="wz-stepper">
+          <button
+            type="button"
+            aria-label="Restar"
+            onClick={() => cart.setCantidad(l.producto.id, Math.max(0, l.cantidad - 1))}
+          >
+            −
+          </button>
+          <input
+            className="input input-num"
+            type="number"
+            min="0"
+            inputMode="decimal"
+            value={l.cantidad}
+            onChange={(e) => cart.setCantidad(l.producto.id, e.target.value)}
+          />
+          <button
+            type="button"
+            aria-label="Sumar"
+            onClick={() => cart.setCantidad(l.producto.id, l.cantidad + 1)}
+          >
+            +
+          </button>
+        </div>
+        <div className="wz-linea-total">
+          <small>
+            {money(l.precio)} × {l.cantidad}
+          </small>
+          <strong>{money(l.subtotal)}</strong>
+        </div>
+      </div>
+      {l.producto.disponible != null && destacada && (
+        <div className="wz-linea-disp">
+          Disponible {Number(l.producto.disponible)}
+          {l.producto.existencia != null
+            ? ` · Existencia ${Number(l.producto.existencia)}`
+            : ''}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="page order-page wizard">
@@ -213,11 +300,7 @@ export default function OrderBuilder() {
             <small>
               Paso {paso} de {PASOS.length - 1}
             </small>
-            <strong>
-              {paso === 1 && 'Productos'}
-              {paso === 2 && 'Cliente y condiciones'}
-              {paso === 3 && 'Revisión y envío'}
-            </strong>
+            <strong>{TITULOS[paso]}</strong>
           </div>
           <span className={`summary-type ${esPresupuesto ? 'is-presupuesto' : ''}`}>
             {esPresupuesto ? 'Presupuesto' : 'Pedido'}
@@ -236,9 +319,7 @@ export default function OrderBuilder() {
             }}
           >
             <strong>Pedido</strong>
-            <span>
-              Documento de venta que descuenta inventario en el A2.
-            </span>
+            <span>Documento de venta que descuenta inventario en el A2.</span>
             <em>Empezar →</em>
           </button>
           <button
@@ -257,86 +338,6 @@ export default function OrderBuilder() {
       )}
 
       {paso === 1 && (
-        <section className={`card wz-card ${buscadorAbierto ? 'is-buscando' : ''}`}>
-          <ProductoBuscador
-            lista={cart.lista}
-            tipo={tipo}
-            onSelect={agregarProducto}
-            onOpenChange={setBuscadorAbierto}
-          />
-
-          <p className="wz-hint">
-            Busca por código, descripción o categoría. Toca un producto para agregarlo
-            y ajusta la cantidad aquí mismo.
-          </p>
-
-          {cart.lines.length === 0 ? (
-            <div className="empty-state">
-              <p>Aún no hay productos en el {nombreTipo}.</p>
-            </div>
-          ) : (
-            <div className="wz-lineas">
-              {cart.lines.map((l) => (
-                <div className="wz-linea" key={l.producto.id}>
-                  <div className="wz-linea-head">
-                    <div>
-                      <span className="line-code">{l.producto.codigo}</span>
-                      <strong>{l.producto.descripcion}</strong>
-                      {l.esEspecial && (
-                        <span className="tag tag-especial">precio especial</span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Quitar"
-                      onClick={() => cart.removeItem(l.producto.id)}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                  <div className="wz-linea-foot">
-                    <div className="wz-stepper">
-                      <button
-                        type="button"
-                        aria-label="Restar"
-                        onClick={() =>
-                          cart.setCantidad(l.producto.id, Math.max(0, l.cantidad - 1))
-                        }
-                      >
-                        −
-                      </button>
-                      <input
-                        className="input input-num"
-                        type="number"
-                        min="0"
-                        inputMode="decimal"
-                        value={l.cantidad}
-                        onChange={(e) => cart.setCantidad(l.producto.id, e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        aria-label="Sumar"
-                        onClick={() => cart.setCantidad(l.producto.id, l.cantidad + 1)}
-                      >
-                        +
-                      </button>
-                    </div>
-                    <div className="wz-linea-total">
-                      <small>
-                        {money(cart.currency, l.precio)} × {l.cantidad}
-                      </small>
-                      <strong>{money(cart.currency, l.subtotal)}</strong>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {paso === 2 && (
         <section className="card wz-card">
           <div className="wz-block">
             <div className="wz-block-head">
@@ -451,7 +452,7 @@ export default function OrderBuilder() {
             <div className="order-conditions">
               <div className="condition-box">
                 <span>Moneda</span>
-                <strong>USD · {cart.currency}</strong>
+                <strong>USD · $</strong>
                 <small>Dólares estadounidenses</small>
               </div>
               <div className="condition-box">
@@ -460,14 +461,14 @@ export default function OrderBuilder() {
                   <button
                     type="button"
                     className={`tab ${cart.lista === 1 ? 'active' : ''}`}
-                    onClick={() => cart.setLista(1)}
+                    onClick={() => cambiarLista(1)}
                   >
                     Detal
                   </button>
                   <button
                     type="button"
                     className={`tab ${cart.lista === 3 ? 'active' : ''}`}
-                    onClick={() => cart.setLista(3)}
+                    onClick={() => cambiarLista(3)}
                   >
                     Mayor
                   </button>
@@ -478,16 +479,17 @@ export default function OrderBuilder() {
                 </small>
               </div>
             </div>
-            <div className="wz-total-hint">
-              <div>
-                <span>Total actualizado</span>
-                <small>
-                  Subtotal {money(cart.currency, cart.subtotal)} · Impuestos{' '}
-                  {money(cart.currency, cart.impuestos)}
-                </small>
+            {itemCount > 0 && (
+              <div className="wz-total-hint">
+                <div>
+                  <span>Total actualizado</span>
+                  <small>
+                    Subtotal {money(cart.subtotal)} · Impuestos {money(cart.impuestos)}
+                  </small>
+                </div>
+                <strong>{money(cart.total)}</strong>
               </div>
-              <strong>{money(cart.currency, cart.total)}</strong>
-            </div>
+            )}
           </div>
 
           <div className="wz-block">
@@ -505,6 +507,80 @@ export default function OrderBuilder() {
         </section>
       )}
 
+      {paso === 2 && (
+        <div className={`wz-productos ${buscadorAbierto || sugerencias.length > 0 ? 'is-buscando' : ''}`}>
+          <div className="card wz-card wz-fijo">
+            <ProductoBuscador
+              lista={cart.lista}
+              tipo={tipo}
+              onSelect={agregarProducto}
+              onSugerencias={setSugerencias}
+              onOpenChange={setBuscadorAbierto}
+            />
+
+            {productoReciente ? (
+              <div className="wz-reciente">
+                <div className="wz-reciente-title">
+                  <span className="tag tag-aprobado">Agregado</span>
+                  <small>Ajusta la cantidad</small>
+                </div>
+                {tarjetaProducto(productoReciente, true)}
+              </div>
+            ) : (
+              <p className="wz-hint">
+                Busca por código o descripción, o toca una sugerencia. El producto que
+                agregues queda aquí arriba para ajustar la cantidad.
+              </p>
+            )}
+
+            {sugerencias.length > 0 && (
+              <div className="wz-sugerencias">
+                <span className="wz-sug-label">Sugerencias</span>
+                <div className="wz-chips" onMouseDown={(e) => e.preventDefault()}>
+                  {sugerencias.slice(0, 6).map((p) => (
+                    <button
+                      type="button"
+                      key={p.id}
+                      className="wz-chip"
+                      onClick={() => agregarProducto(p)}
+                    >
+                      <strong>{p.codigo}</strong>
+                      <span>{p.descripcion}</span>
+                      <em>{money(p.precio)}</em>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="wz-lista-head">
+              <span>
+                {itemCount} producto{itemCount === 1 ? '' : 's'} en el {nombreTipo}
+              </span>
+              {itemCount > 0 && (
+                <span className="wz-lista-total">Total {money(cart.total)}</span>
+              )}
+            </div>
+
+            {otrosProductos.length > 0 && (
+              <div className="wz-lista-inline">
+                {otrosProductos.map((l) => tarjetaProducto(l, false))}
+              </div>
+            )}
+          </div>
+
+          <div className="wz-lista">
+            {otrosProductos.length === 0 ? (
+              <div className="empty-state">
+                <p>Aquí verás los demás productos que agregues.</p>
+              </div>
+            ) : (
+              otrosProductos.map((l) => tarjetaProducto(l, false))
+            )}
+          </div>
+        </div>
+      )}
+
       {paso === 3 && (
         <section className="card wz-card">
           <div className="alert alert-info wz-tipo-resumen">
@@ -519,7 +595,7 @@ export default function OrderBuilder() {
           <div className="wz-rev-block">
             <div className="wz-rev-title">
               <h3>Cliente</h3>
-              <button type="button" className="link" onClick={() => irA(2)}>
+              <button type="button" className="link" onClick={() => irA(1)}>
                 Editar
               </button>
             </div>
@@ -539,24 +615,24 @@ export default function OrderBuilder() {
           <div className="wz-rev-block">
             <div className="wz-rev-title">
               <h3>
-                Productos <span className="muted">({cart.lines.length})</span>
+                Productos <span className="muted">({itemCount})</span>
               </h3>
-              <button type="button" className="link" onClick={() => irA(1)}>
+              <button type="button" className="link" onClick={() => irA(2)}>
                 Editar
               </button>
             </div>
-            {cart.lines.length === 0 ? (
+            {itemCount === 0 ? (
               <p className="muted">Sin productos.</p>
             ) : (
-              cart.lines.map((l) => (
+              lineas.map((l) => (
                 <div className="wz-rev-item" key={l.producto.id}>
                   <div>
                     <strong>{l.producto.descripcion}</strong>
                     <span>
-                      {l.producto.codigo} · {money(cart.currency, l.precio)} × {l.cantidad}
+                      {l.producto.codigo} · {money(l.precio)} × {l.cantidad}
                     </span>
                   </div>
-                  <strong>{money(cart.currency, l.subtotal)}</strong>
+                  <strong>{money(l.subtotal)}</strong>
                 </div>
               ))
             )}
@@ -565,14 +641,14 @@ export default function OrderBuilder() {
           <div className="wz-rev-block">
             <div className="wz-rev-title">
               <h3>Condiciones</h3>
-              <button type="button" className="link" onClick={() => irA(2)}>
+              <button type="button" className="link" onClick={() => irA(1)}>
                 Editar
               </button>
             </div>
             <div className="kv">
               <div>
                 <span>Moneda</span>
-                <strong>USD ({cart.currency})</strong>
+                <strong>USD ($)</strong>
               </div>
               <div>
                 <span>Lista de precios</span>
@@ -588,15 +664,15 @@ export default function OrderBuilder() {
           <div className="wz-rev-totales">
             <div className="total-row">
               <span>Subtotal</span>
-              <span>{money(cart.currency, cart.subtotal)}</span>
+              <span>{money(cart.subtotal)}</span>
             </div>
             <div className="total-row">
               <span>Impuestos ({Math.round(cart.taxRate * 100)}%)</span>
-              <span>{money(cart.currency, cart.impuestos)}</span>
+              <span>{money(cart.impuestos)}</span>
             </div>
             <div className="total-row total-final">
               <span>Total</span>
-              <span>{money(cart.currency, cart.total)}</span>
+              <span>{money(cart.total)}</span>
             </div>
           </div>
 
@@ -618,29 +694,23 @@ export default function OrderBuilder() {
         </section>
       )}
 
-      {paso === 0 && (
-        <p className="wz-foot">
-          <Link to="/productos" className="link">
-            Ver catálogo
-          </Link>
-        </p>
+      {error && paso !== 3 && (
+        <div className="alert alert-error wz-error">{error}</div>
       )}
 
       {paso === 1 && (
-        <div className={`wz-bar ${buscadorAbierto ? 'is-hidden' : ''}`}>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => irA(3)}
-            disabled={cart.lines.length === 0}
-          >
-            Ver seleccionados ({cart.lines.length})
-          </button>
+        <div className="wz-bar">
+          <div className="wz-bar-info">
+            <span>Cliente</span>
+            <strong className="wz-bar-cliente">
+              {cart.cliente?.nombre || 'Sin cliente'}
+            </strong>
+          </div>
           <button
             type="button"
             className="btn btn-primary"
-            onClick={continuarDesdeProductos}
-            disabled={!puedeContinuarProductos}
+            onClick={continuarDesdeCliente}
+            disabled={!cart.cliente || cart.cliente.activo === false}
           >
             Continuar →
           </button>
@@ -648,12 +718,19 @@ export default function OrderBuilder() {
       )}
 
       {paso === 2 && (
-        <div className="wz-bar">
+        <div className={`wz-bar ${buscadorAbierto ? 'is-hidden' : ''}`}>
           <div className="wz-bar-info">
-            <span>Total</span>
-            <strong>{money(cart.currency, cart.total)}</strong>
+            <span>
+              {itemCount} producto{itemCount === 1 ? '' : 's'}
+            </span>
+            <strong>{money(cart.total)}</strong>
           </div>
-          <button type="button" className="btn btn-primary" onClick={continuarDesdeCliente}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={continuarDesdeProductos}
+            disabled={itemCount === 0}
+          >
             Continuar →
           </button>
         </div>
@@ -663,9 +740,14 @@ export default function OrderBuilder() {
         <div className="wz-bar">
           <div className="wz-bar-info">
             <span>Total {nombreTipo}</span>
-            <strong>{money(cart.currency, cart.total)}</strong>
+            <strong>{money(cart.total)}</strong>
           </div>
-          <button type="button" className="btn btn-primary" onClick={enviar} disabled={!puedeEnviar}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={enviar}
+            disabled={!puedeEnviar}
+          >
             {enviando ? 'Enviando…' : etiquetaEnviar}
           </button>
         </div>
