@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import { useCart } from '../context/CartContext.jsx';
 
-export default function ProductoBuscador({ onSelect, lista, tipo = 10 }) {
+export default function ProductoBuscador({ onSelect, lista, tipo = 10, onOpenChange }) {
   const cart = useCart();
   const [q, setQ] = useState('');
   const [items, setItems] = useState([]);
@@ -39,6 +39,10 @@ export default function ProductoBuscador({ onSelect, lista, tipo = 10 }) {
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
+
   return (
     <div className="combo" ref={boxRef}>
       <input
@@ -73,9 +77,9 @@ export default function ProductoBuscador({ onSelect, lista, tipo = 10 }) {
                   className="combo-item"
                   disabled={sinDisponible}
                   onClick={() => {
+                    setOpen(false);
                     onSelect(p);
                     setQ('');
-                    setOpen(false);
                   }}
                 >
                   <strong>

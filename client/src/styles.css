@@ -2725,6 +2725,29 @@ p {
   .wz-bar {
     display: flex;
     bottom: calc(62px + env(safe-area-inset-bottom));
+    transition: transform 0.18s ease, opacity 0.18s ease;
+  }
+  .wz-bar.is-hidden {
+    transform: translateY(calc(100% + 70px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Con el buscador abierto los resultados aprovechan todo el alto disponible */
+  .wz-card.is-buscando {
+    position: relative;
+    z-index: 30;
+  }
+  .wz-card.is-buscando .combo {
+    position: static;
+  }
+  .wz-card.is-buscando .combo-list {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    top: 64px;
+    max-height: 60vh;
+    z-index: 30;
+    box-shadow: 0 18px 40px rgba(16, 32, 64, 0.2);
   }
   .wz-card .wz-enviar {
     display: none;

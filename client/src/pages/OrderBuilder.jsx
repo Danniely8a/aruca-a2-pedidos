@@ -33,6 +33,8 @@ export default function OrderBuilder() {
   const [nuevo, setNuevo] = useState(nuevoClienteVacio);
   const [creando, setCreando] = useState(false);
   const [errorCliente, setErrorCliente] = useState('');
+  // En celular la barra inferior se oculta mientras el buscador muestra resultados.
+  const [buscadorAbierto, setBuscadorAbierto] = useState(false);
   const tipo = cart.tipo;
   const esPresupuesto = tipo === 9;
   const nombreTipo = esPresupuesto ? 'presupuesto' : 'pedido';
@@ -255,8 +257,13 @@ export default function OrderBuilder() {
       )}
 
       {paso === 1 && (
-        <section className="card wz-card">
-          <ProductoBuscador lista={cart.lista} tipo={tipo} onSelect={agregarProducto} />
+        <section className={`card wz-card ${buscadorAbierto ? 'is-buscando' : ''}`}>
+          <ProductoBuscador
+            lista={cart.lista}
+            tipo={tipo}
+            onSelect={agregarProducto}
+            onOpenChange={setBuscadorAbierto}
+          />
 
           <p className="wz-hint">
             Busca por código, descripción o categoría. Toca un producto para agregarlo
@@ -620,7 +627,7 @@ export default function OrderBuilder() {
       )}
 
       {paso === 1 && (
-        <div className="wz-bar">
+        <div className={`wz-bar ${buscadorAbierto ? 'is-hidden' : ''}`}>
           <button
             type="button"
             className="btn btn-ghost"
