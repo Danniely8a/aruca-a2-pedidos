@@ -4,14 +4,69 @@ import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler, ApiError } from '../middleware/errors.js';
 
 const router = Router();
+
+// El catálogo completo de precios casi no cambia: se reutiliza por 30 segundos
+// para que abrir el montaje sea instantáneo. Las acciones que modifican precios
+// (configuración) no dependen de este cache porque el listado se relee al filtrar.
+const CACHE_MS = 30000;
+const cacheProductos = new Map();
+const enVuelo = new Map();
+
+const claveCache = ({ q = '', categoria = '', lista }) =>
+  `${q.trim().toLowerCase()}|${categoria}|${lista || ''}`;
+
+function limpiarCache() {
+  cacheProductos.clear();
+  enVuelo.clear();
+}
+export { limpiarCache as invalidarCacheProductos };
+
+function listarProductosCacheados(filtros) {
+  const clave = claveCache(filtros);
+  const guardado = cacheProductos.get(clave);
+  if (guardado && Date.now() - guardado.ts < CACHE_MS) return Promise.resolve(guardado.items);
+
+  // Si dos peticiones iguales llegan a la vez, comparten la misma consulta.
+  if (enVuelo.has(clave)) return enVuelo.get(clave);
+
+  const promesa = store
+    .listProducts(filtros)
+    .then((items) => {
+      cacheProductos.set(clave, { ts: Date.now(), items });
+      return items;
+    })
+    .finally(() => enVuelo.delete(clave));
+
+  enVuelo.set(clave, promesa);
+  return promesa;
+}
+
 router.use(requireAuth);
 
 router.get(
   '/productos',
   asyncHandler(async (req, res) => {
     const { q = '', categoria = '', lista } = req.query;
-    const items = await store.listProducts({ q, categoria, lista });
-    res.json({ items, total: items.length });
+    // La pantalla de Productos pide `full=1` (con todos los campos del A2);
+    // el buscador de pedidos usa la versión liviana.
+    const full = req.query.full === '1' || req.query.full === 'true';
+    const items = await listarProductosCacheados({ q, categoria, lista });
+    const datos = full
+      ? items
+      : items.map((p) => ({
+          id: p.id,
+          codigo: p.codigo,
+          descripcion: p.descripcion,
+          categoria: p.categoria,
+          unidad: p.unidad,
+          precio: p.precio,
+          precio_detal: p.precio_detal,
+          precio_mayor: p.precio_mayor,
+          existencia: p.existencia,
+          disponible: p.disponible
+        }));
+    res.set('Cache-Control', 'private, max-age=15');
+    res.json({ items: datos, total: datos.length });
   })
 );
 

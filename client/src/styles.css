@@ -897,6 +897,29 @@ p {
   background: #fef3c7;
   color: #92400e;
 }
+.tag-nuevo {
+  margin-left: 6px;
+  background: #2563eb;
+  color: #fff;
+  letter-spacing: 0.03em;
+}
+
+/* Filas / tarjetas con pedidos nuevos */
+.table tr.is-nuevo > td {
+  background: #eff6ff;
+}
+.table tr.is-nuevo > td:first-child {
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+.history-card.is-nuevo {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18), var(--sombra);
+}
+.history-card-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .alert-warn {
   background: #fef3c7;
   color: #92400e;
@@ -2607,23 +2630,26 @@ p {
 .wz-enviar {
   margin-top: 16px;
 }
+/* En escritorio la barra es un pie de tarjeta en flujo normal (siempre visible,
+   para poder avanzar después de elegir cliente o productos). */
 .wz-bar {
-  display: none;
-  position: fixed;
-  left: 0;
-  right: 0;
-  z-index: 45;
+  display: flex;
+  position: static;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 16px;
   background: #fff;
-  border-top: 1px solid var(--borde);
-  box-shadow: 0 -10px 30px rgba(16, 32, 64, 0.12);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  box-shadow: 0 10px 26px rgba(16, 32, 64, 0.08);
 }
 .wz-bar .btn {
-  min-height: 48px;
-  flex: 1;
+  min-height: 46px;
+  flex: 0 0 auto;
+  padding-left: 28px;
+  padding-right: 28px;
 }
 .wz-bar-info {
   display: flex;
@@ -3070,8 +3096,23 @@ p {
   }
   .wz-bar {
     display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 45;
     bottom: calc(62px + env(safe-area-inset-bottom));
+    margin: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    border: none;
+    border-top: 1px solid var(--borde);
+    border-radius: 0;
+    box-shadow: 0 -10px 30px rgba(16, 32, 64, 0.12);
     transition: transform 0.18s ease, opacity 0.18s ease;
+  }
+  .wz-bar .btn {
+    flex: 1;
+    padding-left: 0;
+    padding-right: 0;
   }
   .wz-bar.is-hidden {
     transform: translateY(calc(100% + 70px));
@@ -3840,6 +3881,119 @@ p {
   border-color: #fecaca;
   background: #fff7ed;
 }
+
+/* ---------- Barra de progreso del armado (sticky) ---------- */
+.ops-progress-bar {
+  position: sticky;
+  top: 60px;
+  z-index: 15;
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  box-shadow: 0 8px 22px rgba(16, 32, 64, 0.08);
+}
+.ops-progress-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.ops-pc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ops-pc-ok {
+  color: #15803d;
+}
+.ops-pc-pend {
+  color: #92600a;
+}
+.ops-pc-falt {
+  color: #b91c1c;
+}
+.ops-progress-track {
+  height: 10px;
+  border-radius: 999px;
+  background: #eef1f7;
+  overflow: hidden;
+}
+.ops-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #22c55e, #16a34a);
+  transition: width 0.25s ease;
+}
+.ops-scan {
+  display: flex;
+  gap: 8px;
+}
+.ops-scan .input {
+  flex: 1;
+  min-width: 0;
+}
+.ops-scan .btn {
+  flex: 0 0 auto;
+}
+.ops-item-chips {
+  margin-top: 2px;
+}
+/* Semáforo de urgencia (tiempo en cola) */
+.ops-urgencia {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ops-urgencia-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ops-urgencia-baja {
+  color: #15803d;
+  background: #dcfce7;
+}
+.ops-urgencia-media {
+  color: #92600a;
+  background: #fef3c7;
+}
+.ops-urgencia-alta {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+.ops-iniciar-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 0.88rem;
+}
+/* Destello al validar un ítem */
+@keyframes opsFlash {
+  0% {
+    background: #bbf7d0;
+    box-shadow: 0 0 0 2px #22c55e;
+  }
+  100% {
+    background: #f0fdf4;
+    box-shadow: none;
+  }
+}
+.ops-item-flash {
+  animation: opsFlash 0.6s ease-out;
+}
 .ops-item-card-top {
   display: flex;
   align-items: flex-start;
@@ -4438,6 +4592,31 @@ p {
 }
 .corte-fuera {
   margin-top: 10px;
+}
+.corte-dia-bloque {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 2px solid var(--borde);
+}
+.corte-dia-bloque:first-of-type {
+  margin-top: 12px;
+  padding-top: 0;
+  border-top: none;
+}
+.corte-dia-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.corte-dia-head strong {
+  font-size: 1.05rem;
+  text-transform: capitalize;
+  color: var(--azul);
+}
+.corte-rango {
+  margin-top: 8px;
 }
 
 @media (max-width: 720px) {

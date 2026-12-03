@@ -3,6 +3,7 @@ import {
   DuracionPedido,
   EstadoOps,
   FaltanteTag,
+  Urgencia,
   formatDuration,
   formatFecha,
   formatFechaHora
@@ -17,6 +18,7 @@ export default function OrderCard({ pedido, esJefe, onAsignar }) {
         <Link className="ops-order-card-link" to={`/operaciones/pedidos/${pedido.id}`}>
           <strong>{pedido.numero}</strong>
           <span>{formatFecha(pedido.fecha)}</span>
+          <Urgencia fecha={pedido.fecha} fase={pedido.fase} />
         </Link>
         <div className="ops-order-card-tags">
           <EstadoOps fase={pedido.fase} />

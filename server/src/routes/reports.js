@@ -47,6 +47,8 @@ router.get(
     const vendedorId = req.user.rol === 'admin' ? null : req.user.id;
     const corte = await store.corteTurnos({
       fecha: req.query.fecha,
+      desde: req.query.desde,
+      hasta: req.query.hasta,
       vendedorId
     });
     res.json(corte);

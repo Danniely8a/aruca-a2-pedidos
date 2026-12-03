@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { opsApi, opsPost } from './api.js';
 import { useOpsAuth } from './OpsAuthContext.jsx';
@@ -11,6 +11,20 @@ import {
   formatFechaHora
 } from './ui.jsx';
 
+function useEsMovil(consulta) {
+  const [coincide, setCoincide] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(consulta).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(consulta);
+    const on = () => setCoincide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [consulta]);
+  return coincide;
+}
+
 const estadoA2 = (n) => {
   const v = Number(n);
   if (v === 2) return 'Pendiente';
@@ -20,6 +34,7 @@ const estadoA2 = (n) => {
 };
 
 export default function OpsOrderDetail() {
+  const soloMovil = useEsMovil('(max-width: 720px)');
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useOpsAuth();
@@ -29,6 +44,7 @@ export default function OpsOrderDetail() {
   const [permisos, setPermisos] = useState({});
   const [operarios, setOperarios] = useState([]);
   const [operarioSel, setOperarioSel] = useState('');
+  const [iniciarAlAsignar, setIniciarAlAsignar] = useState(false);
   const [loading, setLoading] = useState(true);
   const [accion, setAccion] = useState(false);
   const [error, setError] = useState('');
@@ -37,9 +53,14 @@ export default function OpsOrderDetail() {
   const [motivoFaltante, setMotivoFaltante] = useState('');
   const [guardandoFaltante, setGuardandoFaltante] = useState(false);
   const [errorFaltante, setErrorFaltante] = useState('');
+  // Filtro de ítems, escaneo por código y feedback visual al validar.
+  const [filtro, setFiltro] = useState('todos');
+  const [scan, setScan] = useState('');
+  const [flashId, setFlashId] = useState(null);
+  const scanRef = useRef(null);
 
-  const cargar = () => {
-    setLoading(true);
+  const cargar = ({ silencioso = false } = {}) => {
+    if (!silencioso) setLoading(true);
     setError('');
     return opsApi(`/api/operaciones/pedidos/${id}`)
       .then((d) => {
@@ -51,6 +72,41 @@ export default function OpsOrderDetail() {
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
+  };
+
+  // Actualiza un ítem al instante con la respuesta del servidor, sin recargar
+  // todo el pedido (en el teléfono se nota mucho la diferencia).
+  const aplicarPedido = (nuevo, permisosNuevos) => {
+    if (!nuevo) return;
+    setPedido(nuevo);
+    if (permisosNuevos) setPermisos(permisosNuevos);
+    if (nuevo.operario_id) setOperarioSel(String(nuevo.operario_id));
+  };
+
+  // Permisos calculados con los datos ya actualizados (el servidor los envía
+  // junto al pedido al validar/cambiar estados).
+  const refrescarPermisos = (nuevo) => {
+    if (!nuevo) return;
+    const esJefe = user?.rol === 'jefe';
+    const puedeOperar =
+      esJefe ||
+      (nuevo.operario_id != null && Number(nuevo.operario_id) === Number(user?.id));
+    const abierto = nuevo.estado !== 'armado';
+    setPermisos({
+      asignar: esJefe && abierto,
+      iniciar: puedeOperar && Boolean(nuevo.operacion_id) && !nuevo.iniciado_en && abierto,
+      validar: puedeOperar && Boolean(nuevo.iniciado_en) && abierto,
+      faltante: puedeOperar && Boolean(nuevo.iniciado_en) && abierto,
+      validar_jefe: esJefe && nuevo.fase === 'armado',
+      totalizar: esJefe && nuevo.fase === 'validado',
+      nota: esJefe && ['validado', 'entregado'].includes(nuevo.fase)
+    });
+  };
+
+  const aplicar = (r) => {
+    if (!r?.pedido) return;
+    aplicarPedido(r.pedido);
+    refrescarPermisos(r.pedido);
   };
 
   useEffect(() => {
@@ -86,7 +142,14 @@ export default function OpsOrderDetail() {
       await opsPost(`/api/operaciones/pedidos/${id}/asignar`, {
         operario_id: Number(operarioSel)
       });
-      setOk('Pedido asignado correctamente.');
+      // Flujo de un paso: si se pidió, iniciar el armado justo después.
+      if (iniciarAlAsignar) {
+        await opsPost(`/api/operaciones/pedidos/${id}/iniciar`, {});
+        setOk('Pedido asignado y armado iniciado.');
+        setIniciarAlAsignar(false);
+      } else {
+        setOk('Pedido asignado correctamente.');
+      }
       await cargar();
     } catch (err) {
       setError(err.message);
@@ -116,18 +179,88 @@ export default function OpsOrderDetail() {
     setError('');
     setOk('');
     try {
-      await opsPost(
+      const r = await opsPost(
         `/api/operaciones/pedidos/${id}/items/${item.id}/validar`,
         { validado }
       );
+      aplicar(r);
       setOk(validado ? 'Ítem validado.' : 'Validación retirada.');
-      await cargar();
+      if (validado) {
+        // Feedback táctil corto y flash visual en la fila validada.
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(30);
+        }
+        setFlashId(item.id);
+        setTimeout(() => setFlashId(null), 600);
+        // En móvil, acompañar al siguiente ítem pendiente.
+        if (soloMovil) {
+          setTimeout(() => {
+            const siguiente = document.querySelector(
+              '.ops-item-card:not(.validado):not(.faltante)'
+            );
+            if (siguiente) {
+              siguiente.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }, 120);
+        }
+      }
+      // El servidor devuelve permisos viejos; se refrescan en segundo plano.
+      cargar({ silencioso: true });
     } catch (err) {
       setError(err.message);
     } finally {
       setAccion(false);
     }
   };
+
+  // Escaneo por código: al enviar (Enter o lector de barras) marca el ítem.
+  const escanear = (e) => {
+    e.preventDefault();
+    const codigo = scan.trim();
+    if (!codigo) return;
+    const normal = (s) => String(s || '').trim().toLowerCase();
+    const item = pedido?.items?.find(
+      (i) => normal(i.codigo) === normal(codigo)
+    );
+    if (!item) {
+      setError(`No hay un ítem con el código "${codigo}" en este pedido.`);
+      setScan('');
+      return;
+    }
+    if (!item.id) {
+      setError('Ese ítem aún no está sincronizado. Refresca el pedido.');
+      setScan('');
+      return;
+    }
+    if (item.validado) {
+      setOk(`El ítem ${item.codigo} ya estaba validado.`);
+      setScan('');
+      return;
+    }
+    setScan('');
+    validar(item, true);
+  };
+
+  // Lista filtrada según el chip activo.
+  const itemsFiltrados = useMemo(() => {
+    const todas = pedido?.items || [];
+    if (filtro === 'pendientes') {
+      return todas.filter((i) => !i.validado && !i.faltante);
+    }
+    if (filtro === 'validados') return todas.filter((i) => i.validado);
+    if (filtro === 'faltantes') return todas.filter((i) => i.faltante);
+    return todas;
+  }, [pedido, filtro]);
+
+  const conteo = useMemo(() => {
+    const todas = pedido?.items || [];
+    return {
+      todos: todas.length,
+      pendientes: todas.filter((i) => !i.validado && !i.faltante).length,
+      validados: todas.filter((i) => i.validado).length,
+      faltantes: todas.filter((i) => i.faltante).length
+    };
+  }, [pedido]);
 
   const abrirFaltante = (item) => {
     setFaltanteItem(item);
@@ -141,14 +274,15 @@ export default function OpsOrderDetail() {
     setGuardandoFaltante(true);
     setErrorFaltante('');
     try {
-      await opsPost(
+      const r = await opsPost(
         `/api/operaciones/pedidos/${id}/items/${faltanteItem.id}/faltante`,
         { faltante: true, motivo: motivoFaltante }
       );
+      aplicar(r);
       setFaltanteItem(null);
       setMotivoFaltante('');
       setOk('Faltante reportado. El jefe de almacén fue notificado.');
-      await cargar();
+      cargar({ silencioso: true });
     } catch (err) {
       setErrorFaltante(err.message);
     } finally {
@@ -162,12 +296,13 @@ export default function OpsOrderDetail() {
     setError('');
     setOk('');
     try {
-      await opsPost(
+      const r = await opsPost(
         `/api/operaciones/pedidos/${id}/items/${item.id}/faltante`,
         { faltante: false }
       );
+      aplicar(r);
       setOk('Faltante retirado. Ya puedes validar el ítem.');
-      await cargar();
+      cargar({ silencioso: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -479,16 +614,30 @@ export default function OpsOrderDetail() {
                   <Link to="/operaciones/operarios">Crear operario</Link>.
                 </p>
               ) : (
-                <button
-                  className="btn btn-ghost btn-block"
-                  disabled={accion || !operarioSel}
-                >
-                  {accion
-                    ? 'Guardando…'
-                    : pedido.operacion_id
-                      ? 'Reasignar pedido'
-                      : 'Asignar pedido'}
-                </button>
+                <>
+                  {!pedido.iniciado_en && (
+                    <label className="check ops-iniciar-check">
+                      <input
+                        type="checkbox"
+                        checked={iniciarAlAsignar}
+                        onChange={(e) => setIniciarAlAsignar(e.target.checked)}
+                      />
+                      Iniciar armado al asignar
+                    </label>
+                  )}
+                  <button
+                    className="btn btn-ghost btn-block"
+                    disabled={accion || !operarioSel}
+                  >
+                    {accion
+                      ? 'Guardando…'
+                      : iniciarAlAsignar && !pedido.iniciado_en
+                        ? 'Asignar e iniciar'
+                        : pedido.operacion_id
+                          ? 'Reasignar pedido'
+                          : 'Asignar pedido'}
+                  </button>
+                </>
               )}
             </form>
           )}
@@ -506,10 +655,85 @@ export default function OpsOrderDetail() {
           </div>
         </div>
 
+        {/* Barra de progreso fija: siempre visible mientras se recorre la lista. */}
+        {pedido.items.length > 0 && (
+          <div className="ops-progress-bar">
+            <div className="ops-progress-counts">
+              <span className="ops-pc ops-pc-ok">
+                {conteo.validados}/{conteo.todos} validados
+              </span>
+              <span className="ops-pc ops-pc-pend">
+                {conteo.pendientes} pendientes
+              </span>
+              {conteo.faltantes > 0 && (
+                <span className="ops-pc ops-pc-falt">
+                  {conteo.faltantes} faltantes
+                </span>
+              )}
+            </div>
+            <div className="ops-progress-track">
+              <div
+                className="ops-progress-fill"
+                style={{
+                  width: `${
+                    conteo.todos
+                      ? Math.round((conteo.validados / conteo.todos) * 100)
+                      : 0
+                  }%`
+                }}
+              />
+            </div>
+
+            {permisos.validar && (
+              <form className="ops-scan" onSubmit={escanear}>
+                <input
+                  ref={scanRef}
+                  className="input"
+                  placeholder="Escanear o pegar código…"
+                  value={scan}
+                  onChange={(e) => setScan(e.target.value)}
+                  autoComplete="off"
+                  inputMode="text"
+                />
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={accion || !scan.trim()}
+                >
+                  Validar
+                </button>
+              </form>
+            )}
+
+            <div className="chips chips-scroll ops-item-chips">
+              {[
+                { id: 'todos', label: `Todos (${conteo.todos})` },
+                { id: 'pendientes', label: `Pendientes (${conteo.pendientes})` },
+                { id: 'validados', label: `Validados (${conteo.validados})` },
+                { id: 'faltantes', label: `Faltantes (${conteo.faltantes})` }
+              ].map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`chip ${filtro === c.id ? 'active' : ''}`}
+                  onClick={() => setFiltro(c.id)}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {pedido.items.length === 0 ? (
           <p className="empty">Este pedido no tiene ítems.</p>
+        ) : itemsFiltrados.length === 0 ? (
+          <p className="empty">
+            No hay ítems en este filtro. Prueba con «Todos».
+          </p>
         ) : (
           <>
+          {!soloMovil && (
           <div className="table-wrap ops-desktop-table">
             <table className="table ops-table ops-items-table">
               <thead>
@@ -526,16 +750,16 @@ export default function OpsOrderDetail() {
                 </tr>
               </thead>
               <tbody>
-                {pedido.items.map((item) => (
+                {itemsFiltrados.map((item) => (
                   <tr
                     key={item.id || item.linea}
-                    className={
+                    className={`${
                       item.validado
                         ? 'ops-item-validado'
                         : item.faltante
                           ? 'ops-item-faltante'
                           : ''
-                    }
+                    } ${flashId === item.id ? 'ops-item-flash' : ''}`}
                   >
                     <td>{item.linea}</td>
                     <td>
@@ -618,13 +842,15 @@ export default function OpsOrderDetail() {
               </tbody>
             </table>
           </div>
+          )}
+          {soloMovil && (
           <div className="ops-item-list">
-            {pedido.items.map((item) => (
+            {itemsFiltrados.map((item) => (
               <article
                 key={item.id || item.linea}
                 className={`ops-item-card ${item.validado ? 'validado' : ''} ${
                   item.faltante ? 'faltante' : ''
-                }`}
+                } ${flashId === item.id ? 'ops-item-flash' : ''}`}
               >
                 <div className="ops-item-card-top">
                   <div>
@@ -717,6 +943,7 @@ export default function OpsOrderDetail() {
               </article>
             ))}
           </div>
+          )}
           </>
         )}
       </section>

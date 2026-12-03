@@ -57,6 +57,28 @@ export function FaltanteTag({ count = 0 }) {
   );
 }
 
+// Semáforo de urgencia: cuánto lleva un pedido esperando ser atendido.
+// Verde < 30 min · Ámbar 30–90 min · Rojo > 90 min. Solo aplica a pedidos
+// que todavía no están entregados.
+export function Urgencia({ fecha, fase }) {
+  if (!fecha) return null;
+  if (fase === 'entregado' || fase === 'validado') return null;
+  const minutos = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(fecha).getTime()) / 60000)
+  );
+  const nivel = minutos >= 90 ? 'alta' : minutos >= 30 ? 'media' : 'baja';
+  const texto =
+    minutos < 60
+      ? `${minutos} min`
+      : `${Math.floor(minutos / 60)} h ${minutos % 60} min`;
+  return (
+    <span className={`ops-urgencia ops-urgencia-${nivel}`} title="Tiempo en cola">
+      <span className="ops-urgencia-dot" /> {texto}
+    </span>
+  );
+}
+
 export function DuracionPedido({ iniciado_en, finalizado_en, duracion_segundos }) {
   const activo = Boolean(iniciado_en && !finalizado_en);
   const [, setTick] = useState(0);

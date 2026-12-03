@@ -1,13 +1,40 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 import { useOpsAuth } from './OpsAuthContext.jsx';
+import { opsApi } from './api.js';
 
 export default function OpsLayout() {
   const { user, logout } = useOpsAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [pendientes, setPendientes] = useState(0);
   const esJefe = user?.rol === 'jefe';
+
+  // Contador de pedidos por atender visible desde cualquier pantalla.
+  useEffect(() => {
+    let cancel = false;
+    const cargar = () => {
+      if (document.hidden) return;
+      opsApi('/api/operaciones/pedidos')
+        .then((d) => {
+          if (cancel) return;
+          const n = (d.items || []).filter(
+            (p) => p.fase === 'pendiente' || p.fase === 'asignado' || p.fase === 'en_proceso'
+          ).length;
+          setPendientes(n);
+        })
+        .catch(() => {});
+    };
+    cargar();
+    const id = setInterval(cargar, 30000);
+    document.addEventListener('visibilitychange', cargar);
+    return () => {
+      cancel = true;
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', cargar);
+    };
+  }, []);
 
   const NAV = [
     { to: '/operaciones', label: 'Inicio', short: 'Inicio', icon: 'IN' },
@@ -47,6 +74,9 @@ export default function OpsLayout() {
             >
               <span className="nav-icon ops-nav-icon">{item.icon}</span>
               {item.label}
+              {item.to === '/operaciones/pedidos' && pendientes > 0 && (
+                <span className="badge">{pendientes}</span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -98,6 +128,9 @@ export default function OpsLayout() {
           >
             <span className="mobile-nav-icon">{item.icon}</span>
             <span>{item.short}</span>
+            {item.to === '/operaciones/pedidos' && pendientes > 0 && (
+              <span className="mobile-nav-badge">{pendientes}</span>
+            )}
           </NavLink>
         ))}
       </nav>

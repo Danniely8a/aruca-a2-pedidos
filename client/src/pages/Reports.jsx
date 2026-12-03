@@ -217,7 +217,16 @@ export default function Reports() {
         </div>
       </div>
 
-      <CorteTurno request={api} endpoint="/api/reportes/corte" />
+      <CorteTurno
+        request={api}
+        endpoint="/api/reportes/corte"
+        titulo="Corte del día"
+        subtitulo={
+          user?.rol === 'admin'
+            ? 'Todos los pedidos de los vendedores por turno (mañana/tarde).'
+            : 'Tus pedidos por turno (mañana/tarde).'
+        }
+      />
 
       {error && <div className="alert alert-error">{error}</div>}
       {cargando && !datos && <p className="empty">Cargando reportes…</p>}

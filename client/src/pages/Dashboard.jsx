@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import InstallApp from '../components/InstallApp.jsx';
+import CorteTurno from '../components/CorteTurno.jsx';
 
 const money = (n, c = '$') => `${c}${Number(n || 0).toFixed(2)}`;
 
@@ -40,6 +41,16 @@ export default function Dashboard() {
             >
               Nuevo documento
             </button>
+            <button
+              className="btn btn-hero-ghost"
+              onClick={() =>
+                document
+                  .getElementById('corte-dia')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+            >
+              Corte del día
+            </button>
             <Link className="btn btn-hero-ghost" to="/productos">
               Ver catálogo
             </Link>
@@ -59,6 +70,10 @@ export default function Dashboard() {
       </section>
 
       {error && <div className="alert alert-error">{error}</div>}
+
+      <div id="corte-dia">
+        <CorteTurno request={api} endpoint="/api/reportes/corte" />
+      </div>
 
       <div className="cards dashboard-stats">
         <div className="card stat stat-card">
@@ -118,7 +133,7 @@ export default function Dashboard() {
                 >
                   <div className="recent-main">
                     <strong>{p.numero}</strong>
-                    <span>{p.cliente?.nombre}</span>
+                    <span>{p.vendedor?.nombre || ''}</span>
                   </div>
                   <div className="recent-meta">
                     <EstadoTag estado={p.estado} />

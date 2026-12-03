@@ -234,19 +234,34 @@ async function syncItems(db, operacionId, orderId) {
     );
   }
 
+  // En algunos A2 la tabla no tiene el índice único (operacion_id, linea),
+  // así que se actualiza si existe y se inserta solo cuando falta.
   for (const d of detalles) {
+    const existe = await db.query(
+      'select 1 from app_operaciones_items where operacion_id = $1 and linea = $2 limit 1',
+      [operacionId, d.linea]
+    );
+    if (existe.rows.length) {
+      await db.query(
+        `update app_operaciones_items
+            set codigo = $3,
+                descripcion = $4,
+                cantidad = case
+                            when validado then cantidad
+                            else $5::numeric
+                          end
+          where operacion_id = $1 and linea = $2`,
+        [operacionId, d.linea, d.codigo, d.descripcion, d.cantidad]
+      );
+      continue;
+    }
     await db.query(
       `insert into app_operaciones_items
-         (operacion_id, linea, codigo, descripcion, cantidad)
-       values ($1, $2, $3, $4, $5)
-       on conflict (operacion_id, linea) do update
-         set codigo = excluded.codigo,
-             descripcion = excluded.descripcion,
-             cantidad = case
-                          when app_operaciones_items.validado
-                          then app_operaciones_items.cantidad
-                          else excluded.cantidad
-                        end`,
+         (id, operacion_id, linea, codigo, descripcion, cantidad)
+       values (
+         coalesce((select max(id) from app_operaciones_items), 0) + 1,
+         $1, $2, $3, $4, $5::numeric
+       )`,
       [operacionId, d.linea, d.codigo, d.descripcion, d.cantidad]
     );
   }
@@ -372,7 +387,13 @@ const SQL_ORDEN = `
      and (t.trn_status in (2, 4) or o.id is not null)
    limit 1`;
 
+// Lectura rápida del pedido (no escribe nada): se usa al abrir el detalle.
 async function getOrderForActor(orderId, actor) {
+  return leerPedido(orderId, actor, false);
+}
+
+// Lee el pedido y, si se pide, sincroniza antes los ítems con el A2.
+async function leerPedido(orderId, actor, sincronizar) {
   const { rows } = await q(SQL_ORDEN, [orderId]);
   const r = rows[0];
   if (!r) return null;
@@ -382,12 +403,13 @@ async function getOrderForActor(orderId, actor) {
   }
 
   const operacionId = r.operacion_id ? Number(r.operacion_id) : null;
-  if (operacionId) {
+  let h = r;
+  if (operacionId && sincronizar) {
     await syncItems(pool, operacionId, orderId);
+    // Tras sincronizar cambian ítems y estado: se relee una sola vez.
+    const { rows: actual } = await q(SQL_ORDEN, [orderId]);
+    if (actual[0]) h = actual[0];
   }
-
-  const { rows: actual } = await q(SQL_ORDEN, [orderId]);
-  const h = actual[0] || r;
 
   let items = [];
   if (operacionId) {
@@ -554,8 +576,15 @@ async function assignOrder(orderId, operarioId, actor) {
       'select id, estado from app_operaciones_pedidos where trn_id_auto = $1 for update',
       [orderId]
     );
-    if (previa[0]?.estado === 'armado') {
-      throw error(409, 'El pedido ya está armado y no se puede reasignar');
+    // Si ya existe la operación (aunque esté armada), no se vuelve a asignar:
+    // su estado no puede volver atrás.
+    if (previa[0]) {
+      throw error(
+        409,
+        previa[0].estado === 'armado'
+          ? 'El pedido ya está armado y no se puede reasignar'
+          : 'El pedido ya está en el flujo de almacén; no se puede reasignar'
+      );
     }
     if (!previa[0] && ![2, 4].includes(Number(pedido[0].trn_status))) {
       throw error(409, 'El pedido no está pendiente ni en tránsito');
@@ -570,13 +599,11 @@ async function assignOrder(orderId, operarioId, actor) {
 
     const { rows: operacion } = await client.query(
       `insert into app_operaciones_pedidos
-         (trn_id_auto, operario_id, asignado_por, estado, asignado_en)
-       values ($1, $2, $3, 'asignado', now())
-       on conflict (trn_id_auto) do update
-         set operario_id = excluded.operario_id,
-             asignado_por = excluded.asignado_por,
-             asignado_en = now(),
-             actualizado_en = now()
+         (id, trn_id_auto, operario_id, asignado_por, estado, asignado_en)
+       values (
+         coalesce((select max(id) from app_operaciones_pedidos), 0) + 1,
+         $1, $2, $3, 'asignado', now()
+       )
        returning id`,
       [orderId, operarioId, actor.id]
     );
@@ -584,7 +611,7 @@ async function assignOrder(orderId, operarioId, actor) {
     await syncItems(client, operacion[0].id, orderId);
     await client.query('commit');
 
-    return getOrderForActor(orderId, actor);
+    return leerPedido(orderId, actor, true);
   } catch (e) {
     try {
       await client.query('rollback');
@@ -618,7 +645,7 @@ async function startOrder(orderId, actor) {
       where id = $1`,
     [op.id]
   );
-  return getOrderForActor(orderId, actor);
+  return leerPedido(orderId, actor, true);
 }
 
 async function validateItem(orderId, itemId, validado, actor) {
@@ -682,7 +709,7 @@ async function validateItem(orderId, itemId, validado, actor) {
     await refreshEstado(client, op.id);
     await client.query('commit');
 
-    return getOrderForActor(orderId, actor);
+    return leerPedido(orderId, actor, true);
   } catch (e) {
     try {
       await client.query('rollback');
@@ -756,7 +783,7 @@ async function markFaltante(orderId, itemId, faltante, motivo, actor) {
     await refreshEstado(client, op.id);
     await client.query('commit');
 
-    return getOrderForActor(orderId, actor);
+    return leerPedido(orderId, actor, true);
   } catch (e) {
     try {
       await client.query('rollback');
@@ -793,7 +820,7 @@ async function validateOrder(orderId, actor) {
       [actor.id, op.id]
     );
     await client.query('commit');
-    return getOrderForActor(orderId, actor);
+    return leerPedido(orderId, actor, true);
   } catch (e) {
     try {
       await client.query('rollback');
@@ -829,7 +856,7 @@ async function deliverOrder(orderId, actor) {
       [actor.id, op.id]
     );
     await client.query('commit');
-    return getOrderForActor(orderId, actor);
+    return leerPedido(orderId, actor, true);
   } catch (e) {
     try {
       await client.query('rollback');
@@ -848,8 +875,26 @@ async function listOrders({
 } = {}) {
   const filtro = texto(termino) ? `%${texto(termino)}%` : '';
   const estadoSel = texto(estado);
+  // Los conteos se precalculan una sola vez por operación/pedido en lugar de
+  // lanzar subconsultas por cada fila del listado.
   const { rows } = await q(
-    `select t.trn_id_auto as id,
+    `with items as (
+       select i.operacion_id,
+              count(*)::int as total,
+              count(*) filter (where i.validado)::int as validados,
+              count(*) filter (where i.faltante)::int as faltantes
+         from app_operaciones_items i
+        group by i.operacion_id
+     ),
+     lineas as (
+       select d.dtv_operacion_autoincrement as autoincrement,
+              d.dtv_documento as documento,
+              count(*)::int as total,
+              coalesce(sum(d.dtv_cantidad), 0) as unidades
+         from arc_detalletranvtas d
+        group by d.dtv_operacion_autoincrement, d.dtv_documento
+     )
+     select t.trn_id_auto as id,
             t.trn_documento as numero,
             t.trn_fechaemision as fecha,
             t.trn_status as estado_a2,
@@ -873,25 +918,18 @@ async function listOrders({
               when o.validado_en is not null then 'validado'
               else coalesce(o.estado, 'pendiente')
             end as fase,
-            case
-              when o.id is not null then
-                (select count(*)::int from app_operaciones_items i where i.operacion_id = o.id)
-              else
-                (select count(*)::int from arc_detalletranvtas d
-                  where d.dtv_operacion_autoincrement = t.trn_autoincrement
-                    and d.dtv_documento = t.trn_documento)
-            end as items_total,
-            (select count(*)::int from app_operaciones_items i
-              where i.operacion_id = o.id and i.validado) as items_validados,
-            (select count(*)::int from app_operaciones_items i
-              where i.operacion_id = o.id and i.faltante) as items_faltantes,
-            (select coalesce(sum(d.dtv_cantidad), 0) from arc_detalletranvtas d
-              where d.dtv_operacion_autoincrement = t.trn_autoincrement
-                and d.dtv_documento = t.trn_documento) as unidades
+            coalesce(it.total, ln.total, 0) as items_total,
+            coalesce(it.validados, 0) as items_validados,
+            coalesce(it.faltantes, 0) as items_faltantes,
+            coalesce(ln.unidades, 0) as unidades
        from arc_transacciones t
+       left join app_operaciones_pedidos o on o.trn_id_auto = t.trn_id_auto
+       left join items it on it.operacion_id = o.id
+       left join lineas ln
+         on ln.autoincrement = t.trn_autoincrement
+        and ln.documento = t.trn_documento
        left join arc_clientes c on c.cli_codigo = t.trn_responsable
        left join arc_vendedores v on v.vnd_codigo = t.trn_vendedorasignado
-       left join app_operaciones_pedidos o on o.trn_id_auto = t.trn_id_auto
        left join app_operarios op on op.id = o.operario_id
       where t.trn_tipo = 10
         and (t.trn_status in (2, 4) or o.id is not null)
@@ -1230,8 +1268,26 @@ async function getReports({ desde, hasta, operarioId = null } = {}) {
   };
 }
 
+function permisosDe(pedido, actor) {
+  const esJefe = actor.rol === 'jefe';
+  const asignadoAmi =
+    pedido.operario_id != null && Number(pedido.operario_id) === Number(actor.id);
+  const puedeOperar = esJefe || asignadoAmi;
+  const abierto = pedido.estado !== 'armado';
+  return {
+    asignar: esJefe && abierto,
+    iniciar: puedeOperar && Boolean(pedido.operacion_id) && !pedido.iniciado_en && abierto,
+    validar: puedeOperar && Boolean(pedido.iniciado_en) && abierto,
+    faltante: puedeOperar && Boolean(pedido.iniciado_en) && abierto,
+    validar_jefe: esJefe && pedido.fase === 'armado',
+    totalizar: esJefe && pedido.fase === 'validado',
+    nota: esJefe && ['validado', 'entregado'].includes(pedido.fase)
+  };
+}
+
 export const opsStore = {
   ensureBootstrapChief,
+  permisosDe,
   findById,
   findByEmail,
   listOperarios,
