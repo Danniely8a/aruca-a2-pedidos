@@ -1,0 +1,37 @@
+name: Deploy
+
+on:
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-a2-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Deploy a2 ${{ github.ref_name }}
+    runs-on: self-hosted
+    environment: ${{ github.ref_name == 'main' && 'a2-prod' || 'a2-staging' }}
+    steps:
+      - name: Seleccionar entorno
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "dir=a2-prod" >> "$GITHUB_ENV"
+            echo "port=3002" >> "$GITHUB_ENV"
+          else
+            echo "dir=a2-staging" >> "$GITHUB_ENV"
+            echo "port=3003" >> "$GITHUB_ENV"
+          fi
+
+      - name: Desplegar
+        run: |
+          set -e
+          ENV_DIR=/srv/aruca/${{ env.dir }}
+          cd "$ENV_DIR/backend"
+          git fetch origin --prune
+          git reset --hard origin/${{ github.ref_name }}
+          docker compose --env-file "$ENV_DIR/env/.env" up -d --build --remove-orphans
+          docker image prune -f
+          echo "Deploy de ${{ github.ref_name }} completado (http://127.0.0.1:${{ env.port }})"

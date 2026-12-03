@@ -73,34 +73,30 @@ router.get(
   })
 );
 
+// Corte del día (o de un rango) para almacén: muestra TODOS los pedidos de
+// todos los vendedores, agrupados por turno (mañana/tarde).
+router.get(
+  '/corte',
+  asyncHandler(async (req, res) => {
+    const corte = await store.corteTurnos({
+      fecha: req.query.fecha,
+      desde: req.query.desde,
+      hasta: req.query.hasta,
+      vendedorId: null
+    });
+    res.json(corte);
+  })
+);
+
 router.get(
   '/pedidos/:id',
   asyncHandler(async (req, res) => {
     const pedido = await opsStore.getOrderForActor(req.params.id, req.operario);
     if (!pedido) throw new ApiError(404, 'Pedido no encontrado');
 
-    const esJefe = req.operario.rol === 'jefe';
-    const asignadoAmi =
-      pedido.operario_id != null &&
-      Number(pedido.operario_id) === Number(req.operario.id);
-    const puedeOperar = esJefe || asignadoAmi;
-    const abierto = pedido.estado !== 'armado';
-
     res.json({
       pedido,
-      permisos: {
-        asignar: esJefe && abierto,
-        iniciar:
-          puedeOperar &&
-          Boolean(pedido.operacion_id) &&
-          !pedido.iniciado_en &&
-          abierto,
-        validar: puedeOperar && Boolean(pedido.iniciado_en) && abierto,
-        faltante: puedeOperar && Boolean(pedido.iniciado_en) && abierto,
-        validar_jefe: esJefe && pedido.fase === 'armado',
-        totalizar: esJefe && pedido.fase === 'validado',
-        nota: esJefe && ['validado', 'entregado'].includes(pedido.fase)
-      }
+      permisos: opsStore.permisosDe(pedido, req.operario)
     });
   })
 );

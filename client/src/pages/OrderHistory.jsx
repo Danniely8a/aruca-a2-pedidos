@@ -5,7 +5,26 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { EstadoTag } from './Dashboard.jsx';
 
-function HistoryBlock({ titulo, items, currency, navigate, mask }) {
+// Los pedidos creados después de esta marca se resaltan como "nuevos" para el
+// vendedor. Se guarda por usuario en el navegador y se actualiza al entrar.
+const marcaVistos = (userId) => {
+  try {
+    const raw = localStorage.getItem(`a2:vistos:${userId}`);
+    return raw ? Number(raw) : 0;
+  } catch {
+    return 0;
+  }
+};
+
+const guardarVistos = (userId, ts) => {
+  try {
+    localStorage.setItem(`a2:vistos:${userId}`, String(ts));
+  } catch {
+    /* almacenamiento no disponible */
+  }
+};
+
+function HistoryBlock({ titulo, items, currency, navigate, mask, nuevos }) {
   if (!items.length) return null;
   const money = (n) =>
     `${currency}${Number(mask ? 0 : n || 0).toFixed(2)}`;
@@ -32,7 +51,6 @@ function HistoryBlock({ titulo, items, currency, navigate, mask }) {
             <tr>
               <th>Número</th>
               <th>Fecha</th>
-              <th>Cliente</th>
               <th>Vendedor</th>
               <th>Estado</th>
               <th className="right">Total</th>
@@ -42,14 +60,14 @@ function HistoryBlock({ titulo, items, currency, navigate, mask }) {
             {items.map((p) => (
               <tr
                 key={p.id}
-                className="row-click"
+                className={`row-click ${nuevos.has(p.id) ? 'is-nuevo' : ''}`}
                 onClick={() => navigate(`/pedidos/${p.id}`)}
               >
                 <td>
                   <strong>{p.numero}</strong>
+                  {nuevos.has(p.id) && <span className="tag tag-nuevo">NUEVO</span>}
                 </td>
                 <td>{fecha(p.fecha)}</td>
-                <td>{p.cliente?.nombre}</td>
                 <td>{p.vendedor?.nombre}</td>
                 <td>
                   <EstadoTag estado={p.estado} />
@@ -67,15 +85,17 @@ function HistoryBlock({ titulo, items, currency, navigate, mask }) {
         {items.map((p) => (
           <button
             type="button"
-            className="history-card"
+            className={`history-card ${nuevos.has(p.id) ? 'is-nuevo' : ''}`}
             key={p.id}
             onClick={() => navigate(`/pedidos/${p.id}`)}
           >
             <div className="history-card-top">
               <strong>{p.numero}</strong>
-              <EstadoTag estado={p.estado} />
+              <div className="history-card-tags">
+                {nuevos.has(p.id) && <span className="tag tag-nuevo">NUEVO</span>}
+                <EstadoTag estado={p.estado} />
+              </div>
             </div>
-            <div className="history-card-client">{p.cliente?.nombre}</div>
             <div className="history-card-meta">
               <span>{fecha(p.fecha)}</span>
               <span>{p.vendedor?.nombre}</span>
@@ -103,12 +123,28 @@ export default function OrderHistory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [estados, setEstados] = useState([]);
+  const [nuevos, setNuevos] = useState(() => new Set());
 
   useEffect(() => {
     api('/api/estados')
       .then((d) => setEstados(d.items || []))
       .catch(() => {});
   }, []);
+
+  // Pedidos con fecha posterior a la última visita se marcan como nuevos.
+  useEffect(() => {
+    if (!items.length || !user?.id) return;
+    const marca = marcaVistos(user.id);
+    const set = new Set();
+    let maximo = marca;
+    for (const p of items) {
+      const ts = p.fecha ? new Date(p.fecha).getTime() : 0;
+      if (ts > marca) set.add(p.id);
+      if (ts > maximo) maximo = ts;
+    }
+    setNuevos(set);
+    if (maximo > marca) guardarVistos(user.id, maximo);
+  }, [items, user?.id]);
 
   useEffect(() => {
     let cancel = false;
@@ -198,6 +234,7 @@ export default function OrderHistory() {
               currency={cart.currency}
               navigate={navigate}
               mask={ocultarPrecios}
+              nuevos={nuevos}
             />
           )}
           {(tipo === '' || tipo === '9') && (
@@ -207,6 +244,7 @@ export default function OrderHistory() {
               currency={cart.currency}
               navigate={navigate}
               mask={ocultarPrecios}
+              nuevos={nuevos}
             />
           )}
         </>

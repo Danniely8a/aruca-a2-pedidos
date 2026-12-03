@@ -451,10 +451,25 @@ export const memoryStore = {
     };
   },
 
-  async corteTurnos({ fecha, vendedorId = null } = {}) {
-    const fechaSel = String(fecha || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaSel)) {
-      const err = new Error('Indica una fecha válida (AAAA-MM-DD)');
+  async corteTurnos({ fecha, desde, hasta, vendedorId = null } = {}) {
+    const dia = String(fecha || '').trim();
+    let desdeSel = String(desde || dia || '').trim();
+    let hastaSel = String(hasta || dia || '').trim();
+    if (!desdeSel && !hastaSel) {
+      const hoy = new Date().toISOString().slice(0, 10);
+      desdeSel = hoy;
+      hastaSel = hoy;
+    }
+    if (!desdeSel) desdeSel = hastaSel;
+    if (!hastaSel) hastaSel = desdeSel;
+    const esFecha = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+    if (!esFecha(desdeSel) || !esFecha(hastaSel)) {
+      const err = new Error('Indica una fecha o rango válido (AAAA-MM-DD)');
+      err.status = 400;
+      throw err;
+    }
+    if (desdeSel > hastaSel) {
+      const err = new Error('La fecha desde no puede ser mayor que la hasta');
       err.status = 400;
       throw err;
     }
@@ -476,15 +491,17 @@ export const memoryStore = {
     };
 
     const lista = pedidos.filter((p) => {
-      const s = fmt(p.fecha);
+      const dia = fmt(p.fecha).slice(0, 10);
       return (
-        s.slice(0, 10) === fechaSel &&
+        dia >= desdeSel &&
+        dia <= hastaSel &&
         (!vendedorId || p.vendedor_id === Number(vendedorId))
       );
     });
     const aPedido = (p) => ({
       numero: p.numero,
       fecha: fmt(p.fecha),
+      dia: fmt(p.fecha).slice(8, 10) + '/' + fmt(p.fecha).slice(5, 7),
       vendedor: byId(usuarios, p.vendedor_id)?.nombre || 'Sin vendedor',
       vendedor_codigo: '',
       estado: Number(p.estado) || 4
@@ -492,9 +509,12 @@ export const memoryStore = {
     const horaDe = (p) => Number(fmt(p.fecha).slice(11, 13)) % 24;
     const manana = lista.filter((p) => horaDe(p) >= 7 && horaDe(p) < 12);
     const tarde = lista.filter((p) => horaDe(p) >= 12 && horaDe(p) < 16);
+    const fuera = lista.filter((p) => horaDe(p) < 7 || horaDe(p) >= 16);
 
     return {
-      fecha: fechaSel,
+      fecha: desdeSel === hastaSel ? desdeSel : null,
+      desde: desdeSel,
+      hasta: hastaSel,
       turnos: [
         {
           id: 'manana',
@@ -509,7 +529,9 @@ export const memoryStore = {
           total: tarde.length
         }
       ],
-      fuera_turno: lista.length - manana.length - tarde.length
+      fuera_turno: fuera.length,
+      fuera_pedidos: fuera.map(aPedido),
+      total: lista.length
     };
   },
 

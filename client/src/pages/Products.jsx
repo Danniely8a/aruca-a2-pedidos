@@ -29,6 +29,7 @@ export default function Products() {
       if (q) params.set('q', q);
       if (categoria) params.set('categoria', categoria);
       if (cart.lista) params.set('lista', cart.lista);
+      params.set('full', '1');
       api(`/api/productos?${params.toString()}`)
         .then((d) => {
           if (!cancel) setItems(d.items || []);

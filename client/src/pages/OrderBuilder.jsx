@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, post } from '../api/client.js';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -7,6 +7,8 @@ import ClienteSelector from '../components/ClienteSelector.jsx';
 import ProductoBuscador from '../components/ProductoBuscador.jsx';
 
 const ETIQUETA_LISTA = { 1: 'Detal', 3: 'Mayor' };
+const PASOS = ['tipo', 'cliente', 'productos', 'revision'];
+const TITULOS = ['', 'Cliente y condiciones', 'Productos', 'Revisión y envío'];
 
 const nuevoClienteVacio = {
   nombre: '',
@@ -19,18 +21,29 @@ const nuevoClienteVacio = {
   moneda: 'USD'
 };
 
+// Los documentos de A2 siempre se manejan en dólares.
+const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+
 export default function OrderBuilder() {
   const cart = useCart();
   const toast = useToast();
   const navigate = useNavigate();
+  const [paso, setPaso] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [modoCliente, setModoCliente] = useState('existente');
   const [nuevo, setNuevo] = useState(nuevoClienteVacio);
   const [creando, setCreando] = useState(false);
   const [errorCliente, setErrorCliente] = useState('');
+  // Producto recién agregado: queda fijo arriba para ajustar la cantidad sin
+  // tener que volver a bajar por la lista.
+  const [reciente, setReciente] = useState(null);
+  const [buscadorAbierto, setBuscadorAbierto] = useState(false);
+  const [sugerencias, setSugerencias] = useState([]);
+  const topRef = useRef(null);
   const tipo = cart.tipo;
   const esPresupuesto = tipo === 9;
+  const nombreTipo = esPresupuesto ? 'presupuesto' : 'pedido';
 
   useEffect(() => {
     if (!cart.cliente?.id) return;
@@ -75,6 +88,7 @@ export default function OrderBuilder() {
   const enviar = async () => {
     setError('');
     if (!cart.cliente) {
+      setPaso(1);
       setError('Selecciona o registra el cliente del documento.');
       return;
     }
@@ -90,6 +104,7 @@ export default function OrderBuilder() {
         precio: l.precio
       }));
     if (items.length === 0) {
+      setPaso(2);
       setError('Agrega al menos un producto con cantidad mayor a cero.');
       return;
     }
@@ -103,6 +118,7 @@ export default function OrderBuilder() {
           l.cantidad > Number(l.producto.disponible)
       );
       if (sinDisponible) {
+        setPaso(2);
         setError(
           `"${sinDisponible.producto.descripcion}" solo tiene ${sinDisponible.producto.disponible} disponible(s).`
         );
@@ -120,6 +136,7 @@ export default function OrderBuilder() {
         items
       });
       cart.reset();
+      setPaso(0);
       toast.show(
         `${esPresupuesto ? 'Presupuesto' : 'Pedido'} ${data.pedido.numero} completado y enviado al A2`
       );
@@ -145,61 +162,186 @@ export default function OrderBuilder() {
       }
     }
     setError('');
+    setReciente(p.id);
     cart.addItem(p);
   };
 
-  return (
-    <div className="page order-page">
-      <div className="page-head">
+  const cambiarLista = (nivel) => {
+    setError('');
+    cart.setLista(nivel);
+  };
+
+  const irA = (indice) => {
+    setError('');
+    setPaso(indice);
+  };
+
+  const continuarDesdeCliente = () => {
+    // El alta de un cliente nuevo se confirma con "Registrar cliente".
+    if (modoCliente === 'nuevo' && !cart.cliente) {
+      setError('Completa los datos y toca «Registrar cliente».');
+      return;
+    }
+    if (!cart.cliente) {
+      setError('Selecciona o registra el cliente del documento.');
+      return;
+    }
+    if (cart.cliente.activo === false) {
+      setError('El cliente está inactivo. Actívalo en el A2 para continuar.');
+      return;
+    }
+    irA(2);
+  };
+
+  const continuarDesdeProductos = () => {
+    if (cart.lines.filter((l) => l.cantidad > 0).length === 0) {
+      setError('Agrega al menos un producto con cantidad mayor a cero.');
+      return;
+    }
+    irA(3);
+  };
+
+  const lineas = cart.lines;
+  const productoReciente = lineas.find((l) => l.producto.id === reciente);
+  const otrosProductos = lineas.filter((l) => l.producto.id !== reciente);
+  const itemCount = lineas.length;
+  const puedeEnviar =
+    !enviando &&
+    lineas.some((l) => l.cantidad > 0) &&
+    Boolean(cart.cliente) &&
+    cart.cliente?.activo !== false;
+  const etiquetaEnviar = esPresupuesto ? 'Enviar presupuesto' : 'Enviar pedido';
+
+  const tarjetaProducto = (l, destacada) => (
+    <div className={`wz-linea ${destacada ? 'is-reciente' : ''}`} key={l.producto.id}>
+      <div className="wz-linea-head">
         <div>
-          <h1>{esPresupuesto ? 'Nuevo presupuesto' : 'Nuevo pedido'}</h1>
-          <p className="muted">
-            {esPresupuesto
-              ? 'Presupuesto (tipo 9) → cliente → productos → envío al sistema A2'
-              : 'Pedido (tipo 10) → cliente → productos → envío al sistema A2'}
-          </p>
+          <span className="line-code">{l.producto.codigo}</span>
+          <strong>{l.producto.descripcion}</strong>
+          {l.esEspecial && <span className="tag tag-especial">precio especial</span>}
         </div>
-        <div className="page-actions">
-          <div className="tabs">
-            <button
-              type="button"
-              className={`tab ${tipo === 10 ? 'active' : ''}`}
-              onClick={() => cart.setTipo(10)}
-            >
-              Pedido
-            </button>
-            <button
-              type="button"
-              className={`tab ${tipo === 9 ? 'active' : ''}`}
-              onClick={() => cart.setTipo(9)}
-            >
-              Presupuesto
-            </button>
-          </div>
-          <Link to="/productos" className="btn btn-ghost">
-            Ver catálogo
-          </Link>
+        <button
+          type="button"
+          className="icon-btn"
+          title="Quitar"
+          onClick={() => {
+            cart.removeItem(l.producto.id);
+            if (destacada) setReciente(null);
+          }}
+        >
+          ✕
+        </button>
+      </div>
+      <div className="wz-linea-foot">
+        <div className="wz-stepper">
+          <button
+            type="button"
+            aria-label="Restar"
+            onClick={() => cart.setCantidad(l.producto.id, Math.max(0, l.cantidad - 1))}
+          >
+            −
+          </button>
+          <input
+            className="input input-num"
+            type="number"
+            min="0"
+            inputMode="decimal"
+            value={l.cantidad}
+            onChange={(e) => cart.setCantidad(l.producto.id, e.target.value)}
+          />
+          <button
+            type="button"
+            aria-label="Sumar"
+            onClick={() => cart.setCantidad(l.producto.id, l.cantidad + 1)}
+          >
+            +
+          </button>
+        </div>
+        <div className="wz-linea-total">
+          <small>
+            {money(l.precio)} × {l.cantidad}
+          </small>
+          <strong>{money(l.subtotal)}</strong>
         </div>
       </div>
+      {l.producto.disponible != null && destacada && (
+        <div className="wz-linea-disp">
+          Disponible {Number(l.producto.disponible)}
+          {l.producto.existencia != null
+            ? ` · Existencia ${Number(l.producto.existencia)}`
+            : ''}
+        </div>
+      )}
+    </div>
+  );
 
-      {cart.preciosCero && (
-        <div className="alert alert-warn">
-          Precios en cero temporalmente mientras se actualizan las listas. Puedes
-          montar y enviar el documento sin precio.
+  return (
+    <div className="page order-page wizard">
+      {paso === 0 ? (
+        <div className="page-head">
+          <div>
+            <h1>Montar documento</h1>
+            <p className="muted">
+              Elige el tipo de documento, agrega productos y envíalo al sistema A2.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <header className="wz-head">
+          <button
+            type="button"
+            className="wz-back"
+            onClick={() => irA(paso - 1)}
+            aria-label="Atrás"
+          >
+            ←<span>Atrás</span>
+          </button>
+          <div className="wz-head-copy">
+            <small>
+              Paso {paso} de {PASOS.length - 1}
+            </small>
+            <strong>{TITULOS[paso]}</strong>
+          </div>
+          <span className={`summary-type ${esPresupuesto ? 'is-presupuesto' : ''}`}>
+            {esPresupuesto ? 'Presupuesto' : 'Pedido'}
+          </span>
+        </header>
+      )}
+
+      {paso === 0 && (
+        <div className="wz-tipos">
+          <button
+            type="button"
+            className={`wz-tipo ${tipo === 10 ? 'is-selected' : ''}`}
+            onClick={() => {
+              cart.setTipo(10);
+              setPaso(1);
+            }}
+          >
+            <strong>Pedido</strong>
+            <span>Documento de venta que descuenta inventario en el A2.</span>
+            <em>Empezar →</em>
+          </button>
+          <button
+            type="button"
+            className={`wz-tipo ${tipo === 9 ? 'is-selected' : ''}`}
+            onClick={() => {
+              cart.setTipo(9);
+              setPaso(1);
+            }}
+          >
+            <strong>Presupuesto</strong>
+            <span>Cotización para el cliente, sin descuento de inventario.</span>
+            <em>Empezar →</em>
+          </button>
         </div>
       )}
 
-      <div className="builder">
-        <div className="builder-main">
-          <section className="card">
-            <div className="step-head">
-              <span className="step-number">1</span>
-              <div className="step-copy">
-                <h2>Cliente</h2>
-                <p className="muted">
-                  Selecciona un cliente existente o registra uno nuevo.
-                </p>
-              </div>
+      {paso === 1 && (
+        <section className="card wz-card">
+          <div className="wz-block">
+            <div className="wz-block-head">
+              <h2>Cliente</h2>
               <div className="tabs">
                 <button
                   type="button"
@@ -296,30 +438,21 @@ export default function OrderBuilder() {
                     </select>
                   </label>
                 </div>
-                <button
-                  className="btn btn-primary"
-                  disabled={creando}
-                  type="submit"
-                >
-                  {creando ? 'Registrando…' : 'Registrar cliente y continuar'}
+                <button className="btn btn-primary" disabled={creando} type="submit">
+                  {creando ? 'Registrando…' : 'Registrar cliente'}
                 </button>
               </form>
             )}
-          </section>
+          </div>
 
-          <section className="card">
-            <div className="step-head">
-              <span className="step-number">2</span>
-              <div className="step-copy">
-                <h2>Condiciones</h2>
-                <p className="muted">Moneda y lista de precios del documento.</p>
-              </div>
+          <div className="wz-block">
+            <div className="wz-block-head">
+              <h2>Condiciones</h2>
             </div>
-
             <div className="order-conditions">
               <div className="condition-box">
                 <span>Moneda</span>
-                <strong>USD · {cart.currency}</strong>
+                <strong>USD · $</strong>
                 <small>Dólares estadounidenses</small>
               </div>
               <div className="condition-box">
@@ -328,233 +461,40 @@ export default function OrderBuilder() {
                   <button
                     type="button"
                     className={`tab ${cart.lista === 1 ? 'active' : ''}`}
-                    onClick={() => cart.setLista(1)}
+                    onClick={() => cambiarLista(1)}
                   >
                     Detal
                   </button>
                   <button
                     type="button"
                     className={`tab ${cart.lista === 3 ? 'active' : ''}`}
-                    onClick={() => cart.setLista(3)}
+                    onClick={() => cambiarLista(3)}
                   >
                     Mayor
                   </button>
                 </div>
                 <small>
-                  Se aplica «{ETIQUETA_LISTA[cart.lista] || 'Detal'}» a todo el
-                  documento.
+                  Se aplica «{ETIQUETA_LISTA[cart.lista] || 'Detal'}» a todo el documento
+                  y se recalculan los importes.
                 </small>
               </div>
             </div>
-          </section>
-
-          <section className="card">
-            <div className="step-head">
-              <span className="step-number">3</span>
-              <div className="step-copy">
-                <h2>Productos</h2>
-                <p className="muted">
-                  Busca por código o descripción y ajusta cantidades.
-                </p>
-              </div>
-              <span className="step-count">
-                {cart.lines.length} línea{cart.lines.length === 1 ? '' : 's'}
-              </span>
-            </div>
-
-            <ProductoBuscador
-              lista={cart.lista}
-              tipo={tipo}
-              onSelect={agregarProducto}
-            />
-
-            {cart.lines.length === 0 ? (
-              <div className="empty-state">
-                <p>Busca un producto por código o descripción para agregarlo.</p>
-              </div>
-            ) : (
-              <>
-                <div className="table-wrap desktop-lines">
-                  <table className="table table-lines">
-                  <thead>
-                    <tr>
-                      <th>Código</th>
-                      <th>Descripción</th>
-                      <th className="right">Detal</th>
-                      <th className="right">Mayor</th>
-                      <th className="center">Cantidad</th>
-                      <th className="right">Disponible</th>
-                      <th className="right">Precio</th>
-                      <th className="right">Total</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cart.lines.map((l) => (
-                      <tr key={l.producto.id}>
-                        <td className="nowrap">
-                          <strong>{l.producto.codigo}</strong>
-                        </td>
-                        <td>
-                          {l.producto.descripcion}
-                          {l.esEspecial && (
-                            <span className="tag tag-especial">precio especial</span>
-                          )}
-                        </td>
-                        <td className="right muted">
-                          {cart.currency}
-                          {Number(l.producto.precio_detal ?? 0).toFixed(2)}
-                        </td>
-                        <td className="right muted">
-                          {cart.currency}
-                          {Number(l.producto.precio_mayor ?? 0).toFixed(2)}
-                        </td>
-                        <td className="center">
-                          <input
-                            className="input input-num"
-                            type="number"
-                            min="0"
-                            value={l.cantidad}
-                            onChange={(e) => cart.setCantidad(l.producto.id, e.target.value)}
-                          />
-                        </td>
-                        <td className="right">
-                          {l.producto.disponible != null
-                            ? Number(l.producto.disponible)
-                            : '—'}
-                        </td>
-                        <td className="right">
-                          {l.precio === 0 && (
-                            <span className="tag tag-precio-cero">Precio 0</span>
-                          )}
-                          <input
-                            className={`input input-num input-price ${
-                              l.precio === 0 ? 'input-warn' : ''
-                            }`}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={l.precioManual ?? ''}
-                            placeholder="0.00"
-                            disabled={cart.preciosCero}
-                            onChange={(e) =>
-                              cart.setPrecio(l.producto.id, e.target.value)
-                            }
-                          />
-                        </td>
-                        <td className="right">
-                          <strong>
-                            {cart.currency}
-                            {l.subtotal.toFixed(2)}
-                          </strong>
-                        </td>
-                        <td className="right">
-                          <button
-                            className="icon-btn"
-                            title="Quitar"
-                            onClick={() => cart.removeItem(l.producto.id)}
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {itemCount > 0 && (
+              <div className="wz-total-hint">
+                <div>
+                  <span>Total actualizado</span>
+                  <small>
+                    Subtotal {money(cart.subtotal)} · Impuestos {money(cart.impuestos)}
+                  </small>
                 </div>
-
-                <div className="mobile-lines">
-                  {cart.lines.map((l) => (
-                    <div className="line-card" key={l.producto.id}>
-                      <div className="line-card-head">
-                        <div>
-                          <span className="line-code">{l.producto.codigo}</span>
-                          <strong>{l.producto.descripcion}</strong>
-                          {l.esEspecial && (
-                            <span className="tag tag-especial">precio especial</span>
-                          )}
-                        </div>
-                        <button
-                          className="icon-btn"
-                          title="Quitar"
-                          onClick={() => cart.removeItem(l.producto.id)}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <div className="line-card-refs">
-                        <span>
-                          Detal {cart.currency}
-                          {Number(l.producto.precio_detal ?? 0).toFixed(2)}
-                        </span>
-                        <span>
-                          Mayor {cart.currency}
-                          {Number(l.producto.precio_mayor ?? 0).toFixed(2)}
-                        </span>
-                        <span>
-                          Disponible{' '}
-                          {l.producto.disponible != null
-                            ? Number(l.producto.disponible)
-                            : '—'}
-                        </span>
-                      </div>
-                      <div className="line-card-grid">
-                        <label>
-                          <span>Cantidad</span>
-                          <input
-                            className="input input-num"
-                            type="number"
-                            min="0"
-                            value={l.cantidad}
-                            onChange={(e) =>
-                              cart.setCantidad(l.producto.id, e.target.value)
-                            }
-                          />
-                        </label>
-                        <label>
-                          <span>Precio</span>
-                          {l.precio === 0 && (
-                            <span className="tag tag-precio-cero">Precio 0</span>
-                          )}
-                          <input
-                            className={`input input-num input-price ${
-                              l.precio === 0 ? 'input-warn' : ''
-                            }`}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={l.precioManual ?? ''}
-                            placeholder="0.00"
-                            disabled={cart.preciosCero}
-                            onChange={(e) =>
-                              cart.setPrecio(l.producto.id, e.target.value)
-                            }
-                          />
-                        </label>
-                      </div>
-                      <div className="line-card-foot">
-                        <span>Total</span>
-                        <strong>
-                          {cart.currency}
-                          {l.subtotal.toFixed(2)}
-                        </strong>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
+                <strong>{money(cart.total)}</strong>
+              </div>
             )}
-          </section>
+          </div>
 
-          <section className="card">
-            <div className="step-head">
-              <span className="step-number">4</span>
-              <div className="step-copy">
-                <h2>Observaciones</h2>
-                <p className="muted">
-                  Instrucciones de entrega o referencias para el pedido.
-                </p>
-              </div>
+          <div className="wz-block">
+            <div className="wz-block-head">
+              <h2>Observaciones</h2>
             </div>
             <textarea
               className="input textarea"
@@ -563,124 +503,255 @@ export default function OrderBuilder() {
               value={cart.observacion}
               onChange={(e) => cart.setObservacion(e.target.value)}
             />
-          </section>
-        </div>
+          </div>
+        </section>
+      )}
 
-        <aside className="builder-side">
-          <div className="card totals order-summary">
-            <div className="summary-head">
-              <span className="summary-type">
-                {esPresupuesto ? 'Presupuesto' : 'Pedido'}
-              </span>
-              <h2>Resumen</h2>
-            </div>
+      {paso === 2 && (
+        <div className={`wz-productos ${buscadorAbierto || sugerencias.length > 0 ? 'is-buscando' : ''}`}>
+          <div className="card wz-card wz-fijo">
+            <ProductoBuscador
+              lista={cart.lista}
+              tipo={tipo}
+              onSelect={agregarProducto}
+              onSugerencias={setSugerencias}
+              onOpenChange={setBuscadorAbierto}
+            />
 
-            <div className="summary-client">
-              <span>Cliente</span>
-              <strong>{cart.cliente?.nombre || 'Sin cliente'}</strong>
-              {cart.cliente?.rif && <small>{cart.cliente.rif}</small>}
-            </div>
-
-            <div className="total-row">
-              <span>Moneda</span>
-              <span>USD ({cart.currency})</span>
-            </div>
-            <div className="total-row">
-              <span>Lista de precios</span>
-              <span>{ETIQUETA_LISTA[cart.lista] || 'Detal'}</span>
-            </div>
-            <div className="total-row">
-              <span>Artículos</span>
-              <span>{cart.count}</span>
-            </div>
-            <div className="total-row">
-              <span>Subtotal</span>
-              <span>
-                {cart.currency}
-                {cart.subtotal.toFixed(2)}
-              </span>
-            </div>
-            <div className="total-row">
-              <span>Impuestos ({Math.round(cart.taxRate * 100)}%)</span>
-              <span>
-                {cart.currency}
-                {cart.impuestos.toFixed(2)}
-              </span>
-            </div>
-            <div className="total-row total-final">
-              <span>Total</span>
-              <span>
-                {cart.currency}
-                {cart.total.toFixed(2)}
-              </span>
-            </div>
-
-            {error && <div className="alert alert-error">{error}</div>}
-
-            <button
-              className="btn btn-primary btn-block btn-lg enviar-aside"
-              onClick={enviar}
-              disabled={
-                enviando ||
-                cart.lines.length === 0 ||
-                !cart.cliente ||
-                cart.cliente.activo === false
-              }
-            >
-              {enviando
-                ? 'Enviando…'
-                : esPresupuesto
-                  ? 'Enviar presupuesto'
-                  : 'Enviar pedido'}
-            </button>
-            <p className="hint">
-              Al enviar, el documento queda completado y registrado en el sistema A2.
-            </p>
-            <button
-              className="btn btn-ghost btn-block"
-              onClick={() => cart.clear()}
-              disabled={cart.lines.length === 0}
-            >
-              Vaciar productos
-            </button>
-            {!cart.cliente && (
-              <p className="hint">Recuerda seleccionar o registrar el cliente.</p>
+            {productoReciente ? (
+              <div className="wz-reciente">
+                <div className="wz-reciente-title">
+                  <span className="tag tag-aprobado">Agregado</span>
+                  <small>Ajusta la cantidad</small>
+                </div>
+                {tarjetaProducto(productoReciente, true)}
+              </div>
+            ) : (
+              <p className="wz-hint">
+                Busca por código o descripción, o toca una sugerencia. El producto que
+                agregues queda aquí arriba para ajustar la cantidad.
+              </p>
             )}
-            {cart.cliente && cart.cliente.activo === false && (
+
+            {sugerencias.length > 0 && (
+              <div className="wz-sugerencias">
+                <span className="wz-sug-label">Sugerencias</span>
+                <div className="wz-chips" onMouseDown={(e) => e.preventDefault()}>
+                  {sugerencias.slice(0, 6).map((p) => (
+                    <button
+                      type="button"
+                      key={p.id}
+                      className="wz-chip"
+                      onClick={() => agregarProducto(p)}
+                    >
+                      <strong>{p.codigo}</strong>
+                      <span>{p.descripcion}</span>
+                      <em>{money(p.precio)}</em>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="wz-lista-head">
+              <span>
+                {itemCount} producto{itemCount === 1 ? '' : 's'} en el {nombreTipo}
+              </span>
+              {itemCount > 0 && (
+                <span className="wz-lista-total">Total {money(cart.total)}</span>
+              )}
+            </div>
+
+            {otrosProductos.length > 0 && (
+              <div className="wz-lista-inline">
+                {otrosProductos.map((l) => tarjetaProducto(l, false))}
+              </div>
+            )}
+          </div>
+
+          <div className="wz-lista">
+            {otrosProductos.length === 0 ? (
+              <div className="empty-state">
+                <p>Aquí verás los demás productos que agregues.</p>
+              </div>
+            ) : (
+              otrosProductos.map((l) => tarjetaProducto(l, false))
+            )}
+          </div>
+        </div>
+      )}
+
+      {paso === 3 && (
+        <section className="card wz-card">
+          <div className="alert alert-info wz-tipo-resumen">
+            <strong>
+              {esPresupuesto ? 'Presupuesto' : 'Pedido'} (tipo {tipo})
+            </strong>
+            <button type="button" className="link" onClick={() => irA(0)}>
+              Cambiar
+            </button>
+          </div>
+
+          <div className="wz-rev-block">
+            <div className="wz-rev-title">
+              <h3>Cliente</h3>
+              <button type="button" className="link" onClick={() => irA(1)}>
+                Editar
+              </button>
+            </div>
+            <strong>{cart.cliente?.nombre || 'Sin cliente'}</strong>
+            <span className="muted">
+              {[cart.cliente?.rif, cart.cliente?.telefono, cart.cliente?.direccion]
+                .filter(Boolean)
+                .join(' · ') || '—'}
+            </span>
+            {cart.cliente?.activo === false && (
               <p className="hint hint-error">
                 El cliente está inactivo y no puede recibir pedidos.
               </p>
             )}
           </div>
-        </aside>
-      </div>
 
-      <div className="mobile-order-bar">
-        {error && <div className="alert alert-error mobile-order-error">{error}</div>}
-        <div className="mobile-order-bar-info">
-          <span>Total del {esPresupuesto ? 'presupuesto' : 'pedido'}</span>
-          <strong>
-            {cart.currency}
-            {cart.total.toFixed(2)}
-          </strong>
+          <div className="wz-rev-block">
+            <div className="wz-rev-title">
+              <h3>
+                Productos <span className="muted">({itemCount})</span>
+              </h3>
+              <button type="button" className="link" onClick={() => irA(2)}>
+                Editar
+              </button>
+            </div>
+            {itemCount === 0 ? (
+              <p className="muted">Sin productos.</p>
+            ) : (
+              lineas.map((l) => (
+                <div className="wz-rev-item" key={l.producto.id}>
+                  <div>
+                    <strong>{l.producto.descripcion}</strong>
+                    <span>
+                      {l.producto.codigo} · {money(l.precio)} × {l.cantidad}
+                    </span>
+                  </div>
+                  <strong>{money(l.subtotal)}</strong>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="wz-rev-block">
+            <div className="wz-rev-title">
+              <h3>Condiciones</h3>
+              <button type="button" className="link" onClick={() => irA(1)}>
+                Editar
+              </button>
+            </div>
+            <div className="kv">
+              <div>
+                <span>Moneda</span>
+                <strong>USD ($)</strong>
+              </div>
+              <div>
+                <span>Lista de precios</span>
+                <strong>{ETIQUETA_LISTA[cart.lista] || 'Detal'}</strong>
+              </div>
+              <div>
+                <span>Observaciones</span>
+                <strong>{cart.observacion || '—'}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div className="wz-rev-totales">
+            <div className="total-row">
+              <span>Subtotal</span>
+              <span>{money(cart.subtotal)}</span>
+            </div>
+            <div className="total-row">
+              <span>Impuestos ({Math.round(cart.taxRate * 100)}%)</span>
+              <span>{money(cart.impuestos)}</span>
+            </div>
+            <div className="total-row total-final">
+              <span>Total</span>
+              <span>{money(cart.total)}</span>
+            </div>
+          </div>
+
+          {error && <div className="alert alert-error">{error}</div>}
+
+          <div className="wz-enviar">
+            <button
+              type="button"
+              className="btn btn-primary btn-block btn-lg"
+              onClick={enviar}
+              disabled={!puedeEnviar}
+            >
+              {enviando ? 'Enviando…' : etiquetaEnviar}
+            </button>
+            <p className="hint">
+              Al enviar, el documento queda completado y registrado en el sistema A2.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {error && paso !== 3 && (
+        <div className="alert alert-error wz-error">{error}</div>
+      )}
+
+      {paso === 1 && (
+        <div className="wz-bar">
+          <div className="wz-bar-info">
+            <span>Cliente</span>
+            <strong className="wz-bar-cliente">
+              {cart.cliente?.nombre || 'Sin cliente'}
+            </strong>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={continuarDesdeCliente}
+            disabled={!cart.cliente || cart.cliente.activo === false}
+          >
+            Continuar →
+          </button>
         </div>
-        <button
-          className="btn btn-primary"
-          onClick={enviar}
-          disabled={
-            enviando ||
-            cart.lines.length === 0 ||
-            !cart.cliente ||
-            cart.cliente.activo === false
-          }
-        >
-          {enviando
-            ? 'Enviando…'
-            : esPresupuesto
-              ? 'Enviar presupuesto'
-              : 'Enviar pedido'}
-        </button>
-      </div>
+      )}
+
+      {paso === 2 && (
+        <div className={`wz-bar ${buscadorAbierto ? 'is-hidden' : ''}`}>
+          <div className="wz-bar-info">
+            <span>
+              {itemCount} producto{itemCount === 1 ? '' : 's'}
+            </span>
+            <strong>{money(cart.total)}</strong>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={continuarDesdeProductos}
+            disabled={itemCount === 0}
+          >
+            Continuar →
+          </button>
+        </div>
+      )}
+
+      {paso === 3 && (
+        <div className="wz-bar">
+          <div className="wz-bar-info">
+            <span>Total {nombreTipo}</span>
+            <strong>{money(cart.total)}</strong>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={enviar}
+            disabled={!puedeEnviar}
+          >
+            {enviando ? 'Enviando…' : etiquetaEnviar}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { opsApi } from './api.js';
 import { useOpsAuth } from './OpsAuthContext.jsx';
+import CorteTurno from '../components/CorteTurno.jsx';
 import OrderCard from './components/OrderCard.jsx';
 import {
   DuracionPedido,
@@ -98,6 +99,16 @@ export default function OpsHome() {
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+
+      {esJefe && (
+        <CorteTurno
+          request={opsApi}
+          endpoint="/api/operaciones/corte"
+          titulo="Corte del día (todos los vendedores)"
+          subtitulo="Consulta por día o rango: todos los pedidos de los vendedores en el turno de la mañana (7am–12pm) o la tarde (12pm–4pm)."
+        />
+      )}
+
       {stats.faltantes > 0 && (
         <div className="alert alert-warn">
           {stats.faltantes} pedido{stats.faltantes === 1 ? '' : 's'} con

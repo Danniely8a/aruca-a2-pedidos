@@ -7,6 +7,7 @@ import {
   DuracionPedido,
   EstadoOps,
   FaltanteTag,
+  Urgencia,
   formatDuration,
   formatFecha,
   formatFechaHora
@@ -95,7 +96,24 @@ function AsignarModal({ pedido, operarios, onClose, onAssigned }) {
   );
 }
 
+// El listado se pinta como tabla en escritorio y como tarjetas en el teléfono.
+// Antes se montaban ambas versiones a la vez (hasta 300 pedidos duplicados).
+function useEsMovil(consulta) {
+  const [coincide, setCoincide] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(consulta).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(consulta);
+    const on = () => setCoincide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [consulta]);
+  return coincide;
+}
+
 export default function OpsOrders() {
+  const soloMovil = useEsMovil('(max-width: 720px)');
   const { user } = useOpsAuth();
   const esJefe = user?.rol === 'jefe';
   const [items, setItems] = useState([]);
@@ -109,8 +127,8 @@ export default function OpsOrders() {
   const [ok, setOk] = useState('');
   const [asignar, setAsignar] = useState(null);
 
-  const cargar = () => {
-    setLoading(true);
+  const cargar = ({ silencioso = false } = {}) => {
+    if (!silencioso) setLoading(true);
     setError('');
     const params = new URLSearchParams();
     if (q) params.set('q', q);
@@ -118,7 +136,13 @@ export default function OpsOrders() {
     if (esJefe && operarioFiltro) params.set('operario_id', operarioFiltro);
     if (soloFaltantes) params.set('faltantes', '1');
     return opsApi(`/api/operaciones/pedidos?${params.toString()}`)
-      .then((d) => setItems(d.items || []))
+      .then((d) => {
+        const nuevos = d.items || [];
+        // Si la lista no cambió (refresco automático) se evita repintar todo.
+        setItems((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nuevos) ? prev : nuevos
+        );
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   };
@@ -138,7 +162,7 @@ export default function OpsOrders() {
 
   useEffect(() => {
     const refrescar = () => {
-      if (!document.hidden) cargar();
+      if (!document.hidden) cargar({ silencioso: true });
     };
     const id = setInterval(refrescar, 30000);
     document.addEventListener('visibilitychange', refrescar);
@@ -247,7 +271,7 @@ export default function OpsOrders() {
           <p className="empty">No hay pedidos con ese filtro.</p>
           ) : (
             <>
-              <div className="table-wrap ops-desktop-table">
+              <div className="table-wrap ops-desktop-table">{soloMovil ? null : (
               <table className="table ops-table">
               <thead>
                 <tr>
@@ -268,6 +292,7 @@ export default function OpsOrders() {
                       <Link className="link" to={`/operaciones/pedidos/${p.id}`}>
                         <strong>{p.numero}</strong>
                       </Link>
+                      <Urgencia fecha={p.fecha} fase={p.fase} />
                     </td>
                     <td>{formatFecha(p.fecha)}</td>
                     <td>{p.vendedor?.nombre || '—'}</td>
@@ -331,9 +356,10 @@ export default function OpsOrders() {
                 ))}
               </tbody>
             </table>
+              )}
               </div>
-              <div className="ops-order-list">
-                {items.map((p) => (
+              <div className="ops-order-list">{soloMovil && (
+                items.map((p) => (
                   <OrderCard
                     key={p.id}
                     pedido={p}
@@ -343,8 +369,8 @@ export default function OpsOrders() {
                       setAsignar(pedido);
                     }}
                   />
-                ))}
-              </div>
+                ))
+              )}</div>
             </>
         )}
       </section>

@@ -20,8 +20,10 @@ const pad = (n) => String(n).padStart(6, '0');
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const round4 = (n) => Math.round((Number(n) + Number.EPSILON) * 10000) / 10000;
 
-const corteVacio = (fecha) => ({
-  fecha,
+const corteVacio = (desde, hasta) => ({
+  fecha: desde === hasta ? desde : null,
+  desde,
+  hasta,
   turnos: [
     { id: 'manana', etiqueta: '7:00 am – 12:00 pm', pedidos: [], total: 0 },
     { id: 'tarde', etiqueta: '12:00 pm – 4:00 pm', pedidos: [], total: 0 }
@@ -38,7 +40,16 @@ const normalizar = (s) =>
 
 // El A2 identifica al vendedor por arc_vendedores.vnd_codigo. No hay una
 // relación directa con arc_users, así que se empareja por nombre.
+// Cache corto del mapeo usuario → vendedor: se usa en cada listado y en cada
+// apertura de cliente, con datos que casi nunca cambian.
+const cacheVendedores = new Map();
+const CACHE_VENDEDOR_MS = 60000;
 async function codigoVendedorPorUsuario(userId) {
+  const clave = String(userId);
+  const guardado = cacheVendedores.get(clave);
+  if (guardado && Date.now() - guardado.ts < CACHE_VENDEDOR_MS) {
+    return guardado.codigo;
+  }
   const [usuario, vendedores] = await Promise.all([
     q('select usr_codigo, usr_descripcion from arc_users where usr_idauto = $1', [userId]),
     q('select vnd_codigo, vnd_descripcion from arc_vendedores')
@@ -48,7 +59,9 @@ async function codigoVendedorPorUsuario(userId) {
   const match = vendedores.rows.find(
     (v) => normalizar(v.vnd_descripcion) === normalizar(u.usr_descripcion)
   );
-  return match?.vnd_codigo || null;
+  const codigo = match?.vnd_codigo || null;
+  cacheVendedores.set(clave, { ts: Date.now(), codigo });
+  return codigo;
 }
 
 async function disponibilidadProducto(cliente, codigo, excluir = null) {
@@ -193,22 +206,24 @@ const SQL_PRODUCTOS = `  select i.inv_id_auto as id,
     from arc_inventario i
     left join arc_categorias c on c.cat_codigo = i.inv_categoria
     left join arc_inv_costos_precios pr on pr.icp_codeitem = i.inv_codigo
-    left join lateral (
-      select sum(e.exa_existencia) as existencia
+    left join (
+      -- Existencias agrupadas una sola vez (hay ~720 mil filas por depósito/lote).
+      select e.exa_codigoproducto as codigo, sum(e.exa_existencia) as existencia
         from arc_existencia_actual e
-       where e.exa_codigoproducto = i.inv_codigo
-    ) x on true
-    left join lateral (
-      select sum(d.dtv_cantidad) as reservado
+       group by e.exa_codigoproducto
+    ) x on x.codigo = i.inv_codigo
+    left join (
+      -- Reservas agrupadas una sola vez para todo el catálogo.
+      select d.dtv_codigo as codigo, sum(d.dtv_cantidad) as reservado
         from arc_detalletranvtas d
         join arc_transacciones t
           on t.trn_autoincrement = d.dtv_operacion_autoincrement
          and t.trn_documento = d.dtv_documento
-       where d.dtv_codigo = i.inv_codigo
-         and t.trn_tipo = 10
+       where t.trn_tipo = 10
          and t.trn_status in (2, 4)
          and t.trn_sync_status = false
-    ) r on true`;
+       group by d.dtv_codigo
+    ) r on r.codigo = i.inv_codigo`;
 
 const sqlProductos = (nivel) =>
   SQL_PRODUCTOS.replace('__PRECIO__', colPrecio(nivel))
@@ -1349,31 +1364,62 @@ export const arcStore = {
 
   // Corte de turno: pedidos de un día separados en 7am–12pm y 12pm–4pm,
   // con su vendedor, para cuadrar el turno.
-  async corteTurnos({ fecha, vendedorId = null } = {}) {
-    const fechaSel = String(fecha || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaSel)) {
-      const err = new Error('Indica una fecha válida (AAAA-MM-DD)');
+  async corteTurnos({ fecha, desde, hasta, vendedorId = null } = {}) {
+    // Acepta un día (fecha) o un rango (desde/hasta). Así se puede ver el corte
+    // de un turno puntual o de varios días a la vez.
+    const dia = String(fecha || '').trim();
+    let desdeSel = String(desde || dia || '').trim();
+    let hastaSel = String(hasta || dia || '').trim();
+    if (!desdeSel && !hastaSel) {
+      const hoy = new Date().toISOString().slice(0, 10);
+      desdeSel = hoy;
+      hastaSel = hoy;
+    }
+    if (!desdeSel) desdeSel = hastaSel;
+    if (!hastaSel) hastaSel = desdeSel;
+
+    const esFecha = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+    if (!esFecha(desdeSel) || !esFecha(hastaSel)) {
+      const err = new Error('Indica una fecha o rango válido (AAAA-MM-DD)');
+      err.status = 400;
+      throw err;
+    }
+    if (desdeSel > hastaSel) {
+      const err = new Error('La fecha desde no puede ser mayor que la hasta');
       err.status = 400;
       throw err;
     }
 
-    const params = [fechaSel, config.reportTimezone];
+    const params = [desdeSel, hastaSel, config.reportTimezone];
     const where = [
       't.trn_tipo = 10',
-      '(t.trn_fechaemision at time zone $2)::date = $1::date'
+      '(t.trn_fechaemision at time zone $3)::date between $1::date and $2::date'
     ];
 
     if (vendedorId) {
       const codigo = await codigoVendedorPorUsuario(vendedorId);
-      if (!codigo) return corteVacio(fechaSel);
+      if (!codigo) return corteVacio(desdeSel, hastaSel);
       params.push(codigo);
       where.push(`t.trn_vendedorasignado = $${params.length}`);
     }
 
+    // Regla de corte: los pedidos de la noche (después de las 4pm) se cuadran
+    // como parte del día siguiente. Los de madrugada (antes de 7am) quedan en
+    // su propio día. La fecha "efectiva" es el día al que pertenece el pedido.
     const { rows } = await q(
       `select t.trn_documento as numero,
-              to_char(t.trn_fechaemision at time zone $2, 'YYYY-MM-DD HH24:MI') as fecha,
-              extract(hour from (t.trn_fechaemision at time zone $2))::int as hora,
+              to_char(t.trn_fechaemision at time zone $3, 'YYYY-MM-DD HH24:MI') as fecha,
+              to_char(t.trn_fechaemision at time zone $3, 'DD/MM') as dia,
+              extract(hour from (t.trn_fechaemision at time zone $3))::int as hora,
+              to_char(
+                (case
+                   when extract(hour from (t.trn_fechaemision at time zone $3)) >= 16
+                   then ((t.trn_fechaemision at time zone $3) + interval '1 day')::date
+                   else (t.trn_fechaemision at time zone $3)::date
+                 end)::date,
+                'YYYY-MM-DD'
+              ) as fecha_efectiva,
+              (extract(hour from (t.trn_fechaemision at time zone $3)) >= 16) as es_noche,
               t.trn_vendedorasignado as vendedor_codigo,
               coalesce(v.vnd_descripcion, t.trn_vendedorasignado) as vendedor
          from arc_transacciones t
@@ -1386,30 +1432,61 @@ export const arcStore = {
     const aPedido = (r) => ({
       numero: r.numero,
       fecha: r.fecha,
+      dia: r.dia,
       vendedor: r.vendedor || 'Sin vendedor',
       vendedor_codigo: r.vendedor_codigo || '',
       estado: Number(r.estado)
     });
-    const manana = rows.filter((r) => Number(r.hora) >= 7 && Number(r.hora) < 12);
-    const tarde = rows.filter((r) => Number(r.hora) >= 12 && Number(r.hora) < 16);
+
+    // Cada pedido se clasifica dentro de su fecha efectiva:
+    //  - es_noche (viene de la tarde/noche del día anterior)
+    //  - mañana (07–12)  - tarde (12–16)  - madrugada (00–07)
+    const clasificar = (r) => {
+      const h = Number(r.hora);
+      if (r.es_noche) return 'noche';
+      if (h >= 7 && h < 12) return 'manana';
+      if (h >= 12 && h < 16) return 'tarde';
+      return 'madrugada';
+    };
+
+    // Se agrupa por fecha efectiva (día al que pertenece el pedido).
+    const porDia = new Map();
+    for (const r of rows) {
+      const clave = r.fecha_efectiva;
+      if (!porDia.has(clave)) porDia.set(clave, []);
+      porDia.get(clave).push(r);
+    }
+
+    const dias = [...porDia.keys()]
+      .sort()
+      .map((fecha) => {
+        const lista = porDia.get(fecha);
+        const pick = (tipo) => lista.filter((r) => clasificar(r) === tipo);
+        const manana = pick('manana');
+        const tarde = pick('tarde');
+        const noche = pick('noche');
+        const madrugada = pick('madrugada');
+        return {
+          fecha,
+          etiqueta: fecha,
+          noche_pedidos: noche.map(aPedido),
+          noche_total: noche.length,
+          manana_pedidos: manana.map(aPedido),
+          manana_total: manana.length,
+          tarde_pedidos: tarde.map(aPedido),
+          tarde_total: tarde.length,
+          madrugada_pedidos: madrugada.map(aPedido),
+          madrugada_total: madrugada.length,
+          total: lista.length
+        };
+      });
 
     return {
-      fecha: fechaSel,
-      turnos: [
-        {
-          id: 'manana',
-          etiqueta: '7:00 am – 12:00 pm',
-          pedidos: manana.map(aPedido),
-          total: manana.length
-        },
-        {
-          id: 'tarde',
-          etiqueta: '12:00 pm – 4:00 pm',
-          pedidos: tarde.map(aPedido),
-          total: tarde.length
-        }
-      ],
-      fuera_turno: rows.length - manana.length - tarde.length
+      fecha: desdeSel === hastaSel ? desdeSel : null,
+      desde: desdeSel,
+      hasta: hastaSel,
+      dias,
+      total: rows.length
     };
   },
 

@@ -179,4 +179,20 @@ export async function ensureAppSchema() {
   await pool.query(
     'create index if not exists app_operaciones_items_faltante_idx on app_operaciones_items (operacion_id) where faltante'
   );
+
+  // Índices de lectura para las tablas del A2 (existen con datos reales).
+  // Sin ellos el catálogo y el detalle de pedidos hacen recorridos completos.
+  const indicesA2 = [
+    'create index if not exists idx_arc_transacciones_tipo_status on arc_transacciones (trn_tipo, trn_status) where trn_tipo = 10',
+    'create index if not exists idx_arc_transacciones_documento on arc_transacciones (trn_documento)',
+    'create index if not exists idx_arc_detalletranvtas_doc_codigo on arc_detalletranvtas (dtv_operacion_autoincrement, dtv_documento)',
+    'create index if not exists idx_arc_existencia_codigo on arc_existencia_actual (exa_codigoproducto)',
+    'create index if not exists idx_arc_inventario_codigo on arc_inventario (inv_codigo)',
+    'create index if not exists idx_app_operaciones_pedidos_trn on app_operaciones_pedidos (trn_id_auto)',
+    'create index if not exists idx_app_operaciones_items_validado on app_operaciones_items (operacion_id, validado)'
+  ];
+  for (const sql of indicesA2) {
+    // Si alguna tabla no existe en esta instalación, se omite sin romper el arranque.
+    await pool.query(sql).catch(() => {});
+  }
 }
