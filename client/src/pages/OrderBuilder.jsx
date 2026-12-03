@@ -472,7 +472,13 @@ export default function OrderBuilder() {
               </div>
             </div>
             <div className="wz-total-hint">
-              <span>Total actualizado</span>
+              <div>
+                <span>Total actualizado</span>
+                <small>
+                  Subtotal {money(cart.currency, cart.subtotal)} · Impuestos{' '}
+                  {money(cart.currency, cart.impuestos)}
+                </small>
+              </div>
               <strong>{money(cart.currency, cart.total)}</strong>
             </div>
           </div>

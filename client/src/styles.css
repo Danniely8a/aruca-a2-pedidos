@@ -2008,6 +2008,9 @@ p {
 .wz-head-copy strong {
   font-size: 1.12rem;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .summary-type.is-presupuesto {
   background: #fff4e5;
@@ -2179,9 +2182,15 @@ p {
   font-size: 0.85rem;
   color: var(--muted);
 }
+.wz-total-hint small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+}
 .wz-total-hint strong {
   font-size: 1.05rem;
   color: var(--azul);
+  white-space: nowrap;
 }
 .wz-tipo-resumen {
   display: flex;
