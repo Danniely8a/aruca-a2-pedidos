@@ -5072,3 +5072,131 @@ p {
   font-size: 0.76rem;
   color: var(--muted);
 }
+
+/* ================= Montar documento · lista simple de productos (escritorio) ================= */
+.wzd {
+  display: grid;
+  gap: 16px;
+}
+.wzd-buscador {
+  padding: 16px !important;
+}
+.wzd-lista-card {
+  padding: 0;
+  overflow: hidden;
+}
+.wzd-lista-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--borde);
+}
+.wzd-lista-head strong {
+  font-size: 1rem;
+}
+.wzd-lista-head span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.wzd-vacio {
+  padding: 40px 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.wzd-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wzd-item {
+  display: grid;
+  grid-template-columns: 1fr 72px 110px 40px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #eef1f6;
+}
+.wzd-item:last-child {
+  border-bottom: none;
+}
+.wzd-item:nth-child(even) {
+  background: #fbfcfe;
+}
+.wzd-item:hover {
+  background: #f6f8fc;
+}
+.wzd-item-info {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.wzd-item-cod {
+  font-family: ui-monospace, monospace;
+  font-size: 0.74rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.wzd-item-nombre {
+  color: var(--texto);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wzd-item-tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  background: #fff4d6;
+  color: #92600a;
+}
+.wzd-item-cant {
+  width: 100%;
+  height: 38px;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--borde);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--texto);
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.wzd-item-cant::-webkit-outer-spin-button,
+.wzd-item-cant::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.wzd-item-cant:focus {
+  outline: none;
+  border-color: var(--azul);
+  box-shadow: 0 0 0 3px rgba(13, 56, 124, 0.12);
+}
+.wzd-item-precio {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--azul);
+}
+.wzd-item-del {
+  border: none;
+  background: #f6f7fb;
+  color: #9aa3b2;
+  font-size: 0.9rem;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  cursor: pointer;
+  justify-self: end;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.wzd-item-del:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+}
