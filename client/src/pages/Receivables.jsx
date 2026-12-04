@@ -265,7 +265,7 @@ export default function Receivables() {
               <p className="empty">No hay movimientos con ese filtro.</p>
             ) : (
               <div className="table-wrap">
-                <table className="table ops-table">
+                <table className="table ops-table ops-table-stack">
                   <thead>
                     <tr>
                       <th scope="col">Emisión</th>
@@ -291,10 +291,19 @@ export default function Receivables() {
                                 : ''
                           }
                         >
-                          <td className="ops-rx-tabnum">{fecha(d.emission_date)}</td>
-                          <td className="ops-rx-tabnum">{fecha(d.due_date)}</td>
-                          <td className={nd.cls}>{nd.label}</td>
-                          <td className="ops-rx-tabnum">
+                          <td
+                            className="ops-rx-tabnum ops-rx-doc-cell"
+                            data-label="Emisión"
+                          >
+                            {fecha(d.emission_date)}
+                          </td>
+                          <td className="ops-rx-tabnum" data-label="Vence">
+                            {fecha(d.due_date)}
+                          </td>
+                          <td className={nd.cls} data-label="Días">
+                            {nd.label}
+                          </td>
+                          <td className="ops-rx-tabnum" data-label="Cobro">
                             {nc ? (
                               <span className={`ops-rx-cobro ops-rx-cobro-${nc.nivel}`}>
                                 {nc.label}
@@ -303,7 +312,7 @@ export default function Receivables() {
                               '—'
                             )}
                           </td>
-                          <td className="ops-rx-tabnum">
+                          <td className="ops-rx-tabnum" data-label="Documento">
                             <button
                               type="button"
                               className="ops-rx-docbtn"
@@ -313,7 +322,10 @@ export default function Receivables() {
                               {d.document_number} <span aria-hidden>▸</span>
                             </button>
                           </td>
-                          <td className="right ops-rx-tabnum">
+                          <td
+                            className="right ops-rx-tabnum ops-rx-saldo-cell"
+                            data-label="Saldo USD"
+                          >
                             {moneyUsd(d.balance_usd)}
                           </td>
                         </tr>

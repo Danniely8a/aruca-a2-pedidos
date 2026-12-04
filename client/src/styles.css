@@ -5249,3 +5249,102 @@ p {
   margin: 2px 0 0;
   font-size: 0.82rem;
 }
+
+/* ===== Cuentas por cobrar · armonía móvil ===== */
+@media (max-width: 720px) {
+  /* La barra de filtros se apila y ocupa el ancho */
+  .ops-rx-summary {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px 16px;
+  }
+  .ops-rx-saldo {
+    text-align: left;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px dashed var(--borde);
+  }
+  .ops-rx-search {
+    margin: 8px 0;
+  }
+
+  /* Tabla apilada: cada documento es una tarjeta ordenada */
+  .ops-table-stack tr.ops-rx-row-amarillo > td,
+  .ops-table-stack tr.ops-rx-row-rojo > td {
+    background: transparent;
+  }
+  .ops-table-stack tr.ops-rx-row-amarillo {
+    border-color: #fbbf24;
+    box-shadow: inset 4px 0 0 #f59e0b, 0 4px 14px rgba(16, 32, 64, 0.05);
+  }
+  .ops-table-stack tr.ops-rx-row-rojo {
+    border-color: #f87171;
+    box-shadow: inset 4px 0 0 #ef4444, 0 4px 14px rgba(16, 32, 64, 0.05);
+  }
+  .ops-table-stack td.ops-rx-doc-cell {
+    font-weight: 700;
+    color: var(--texto);
+  }
+  .ops-table-stack td.ops-rx-saldo-cell {
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--borde);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--azul);
+  }
+  /* En móvil el total del pie no aplica (ya va en cada tarjeta y arriba) */
+  .ops-table-stack tfoot {
+    display: none;
+  }
+
+  /* Modal de ítems: tabla apilada legible */
+  .ops-modal-body .ops-table thead {
+    display: none;
+  }
+  .ops-modal-body .ops-table tbody,
+  .ops-modal-body .ops-table tr,
+  .ops-modal-body .ops-table td {
+    display: block;
+    width: 100%;
+  }
+  .ops-modal-body .ops-table tr {
+    border-bottom: 1px solid var(--borde);
+    padding: 10px 0;
+  }
+  .ops-modal-body .ops-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 0;
+    border: 0;
+    text-align: right;
+  }
+  .ops-modal-body .ops-table tfoot {
+    display: table-footer-group;
+  }
+}
+
+@media (max-width: 720px) {
+  .ops-rx-cliente {
+    padding: 12px 6px;
+  }
+  .ops-rx-cliente-saldo strong {
+    font-size: 1rem;
+  }
+  .ops-rx-cliente-info strong {
+    font-size: 0.9rem;
+  }
+  /* Chips de estado con buen toque */
+  .ops-chips .chip {
+    padding: 8px 14px;
+    font-size: 0.78rem;
+  }
+  /* Modal casi a pantalla completa */
+  .ops-modal {
+    max-width: 100%;
+    max-height: 92vh;
+    border-radius: 14px;
+  }
+}
