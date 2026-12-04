@@ -597,6 +597,16 @@ export default function OrderBuilder() {
                 Busca por código o descripción y agrega productos.
               </p>
             ) : (
+              <>
+                <div className="wzd-cols" aria-hidden="true">
+                  <span className="wzd-col-info">
+                    <span className="wzd-col-cod">Código</span>
+                    <span className="wzd-col-nombre">Nombre del producto</span>
+                  </span>
+                  <span className="wzd-col-cant">Cantidad</span>
+                  <span className="wzd-col-precio">Precio</span>
+                  <span className="wzd-col-del"></span>
+                </div>
               <ul className="wzd-lista">
                 {lineas.map((l) => (
                   <li key={l.producto.id} className="wzd-item">
@@ -631,6 +641,7 @@ export default function OrderBuilder() {
                   </li>
                 ))}
               </ul>
+              </>
             )}
           </section>
         </div>
