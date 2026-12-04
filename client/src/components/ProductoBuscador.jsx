@@ -107,17 +107,6 @@ export default function ProductoBuscador({
   }, [open, onOpenChange]);
 
   const recientesVisibles = useMemo(() => recientes.filter(Boolean), [recientes]);
-  const categorias = useMemo(() => {
-    const vistas = new Map();
-    catalogo.forEach((p) => {
-      if (p.categoria && !vistas.has(p.categoria)) vistas.set(p.categoria, 0);
-      if (p.categoria) vistas.set(p.categoria, vistas.get(p.categoria) + 1);
-    });
-    return [...vistas.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 12)
-      .map(([nombre]) => nombre);
-  }, [catalogo]);
 
   const cargarCatalogo = async () => {
     if (catalogo.length) return catalogo;
@@ -234,7 +223,6 @@ export default function ProductoBuscador({
   };
 
   const vacio = !q.trim() && !categoria && catalogo.length === 0;
-  const mostrarCategorias = categorias.length > 0;
 
   return (
     <div className="combo wz-combo" ref={boxRef}>
@@ -288,35 +276,7 @@ export default function ProductoBuscador({
         )}
       </div>
 
-      {mostrarCategorias && (
-        <div className="wz-categorias">
-          <button
-            type="button"
-            className={`wz-categoria ${!categoria ? 'is-activa' : ''}`}
-            onClick={() => {
-              setCategoria('');
-              setOpen(true);
-              inputRef.current?.focus();
-            }}
-          >
-            Todo
-          </button>
-          {categorias.map((c) => (
-            <button
-              type="button"
-              key={c}
-              className={`wz-categoria ${categoria === c ? 'is-activa' : ''}`}
-              onClick={() => {
-                setCategoria(c);
-                setOpen(true);
-                inputRef.current?.focus();
-              }}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Las categorías se ocultaron: se busca por código o nombre. */}
 
       {open && (
         <div className="combo-list wz-resultados">

@@ -649,12 +649,13 @@ export default function OrderBuilder() {
 
       {paso === 3 && (
         <section className="card wz-card">
-          <div className="alert alert-info wz-tipo-resumen">
-            <strong>
-              {esPresupuesto ? 'Presupuesto' : 'Pedido'} (tipo {tipo})
-            </strong>
+          <div className="wz-rev-head">
+            <div>
+              <h2>{esPresupuesto ? 'Presupuesto' : 'Pedido'}</h2>
+              <p className="muted">Revisa el documento antes de enviarlo.</p>
+            </div>
             <button type="button" className="link" onClick={() => irA(0)}>
-              Cambiar
+              Cambiar tipo
             </button>
           </div>
 
