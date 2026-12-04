@@ -536,6 +536,16 @@ export default function OrderBuilder() {
             />
           </div>
 
+          {/* Encabezado de la lista */}
+          {lineas.length > 0 && (
+            <div className="wzm-lista-head">
+              <strong>
+                {itemCount} producto{itemCount === 1 ? '' : 's'}
+              </strong>
+              <span>{cart.count} unidad{cart.count === 1 ? '' : 'es'}</span>
+            </div>
+          )}
+
           {/* Tabla compacta tipo hoja de cálculo */}
           {lineas.length === 0 ? (
             <div className="wzm-vacio">
@@ -561,9 +571,9 @@ export default function OrderBuilder() {
                     >
                       <td className="wzm-col-cod wzm-cod">{l.producto.codigo}</td>
                       <td className="wzm-nombre">
-                        {l.producto.descripcion}
+                        <span className="wzm-desc">{l.producto.descripcion}</span>
                         {l.esEspecial && (
-                          <span className="wzm-tag">especial</span>
+                          <span className="wzm-tag">precio especial</span>
                         )}
                       </td>
                       <td className="wzm-col-cant">
