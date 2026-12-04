@@ -4803,3 +4803,231 @@ p {
     max-height: 92vh;
   }
 }
+
+/* ================= Montar documento · selección de productos (móvil) ================= */
+.wzm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: calc(150px + env(safe-area-inset-bottom));
+}
+.wzm-buscador {
+  background: transparent;
+  padding: 2px 0 4px;
+}
+/* En móvil el desplegable de resultados no debe tapar toda la pantalla ni
+   quedarse pegado: altura acotada y scroll contenido. */
+.wzm .wz-resultados {
+  max-height: 42vh;
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(16, 24, 40, 0.18);
+}
+.wzm .wz-resultado {
+  padding: 10px 44px 10px 12px;
+}
+.wzm-vacio {
+  text-align: center;
+  color: var(--muted);
+  padding: 40px 16px;
+  font-size: 0.92rem;
+}
+.wzm-tabla-wrap {
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.wzm-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.86rem;
+}
+.wzm-tabla thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #eef1f7;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-align: left;
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+.wzm-tabla tbody td {
+  padding: 8px 8px;
+  border-bottom: 1px solid #f0f2f7;
+  vertical-align: middle;
+}
+.wzm-tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+.wzm-tabla tbody tr.is-reciente {
+  background: #f0fdf4;
+}
+/* Anchos: el nombre toma el espacio restante */
+.wzm-col-cod {
+  width: 68px;
+}
+.wzm-col-cant {
+  width: 56px;
+  text-align: center;
+}
+.wzm-col-precio {
+  width: 78px;
+  text-align: right;
+}
+.wzm-col-del {
+  width: 34px;
+  text-align: center;
+}
+.wzm-cod {
+  font-family: ui-monospace, monospace;
+  font-size: 0.76rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wzm-nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto);
+}
+.wzm-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  background: #fff4d6;
+  color: #92600a;
+  vertical-align: middle;
+}
+.wzm-cant {
+  width: 100%;
+  height: 38px;
+  text-align: center;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--texto);
+}
+.wzm-cant:focus {
+  outline: none;
+  border-color: var(--azul);
+  box-shadow: 0 0 0 2px rgba(13, 56, 124, 0.14);
+}
+.wzm-precio strong {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  color: var(--azul);
+  font-size: 0.9rem;
+}
+.wzm-precio span {
+  font-size: 0.66rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.wzm-del {
+  border: none;
+  background: transparent;
+  color: #b91c1c;
+  font-size: 0.95rem;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.wzm-del:hover {
+  background: #fee2e2;
+}
+
+/* Barra inferior fija con productos/unidades/total */
+.wzm-bar {
+  align-items: stretch;
+}
+.wzm-bar-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.wzm-bar-meta > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wzm-bar-meta span {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+.wzm-bar-meta strong {
+  font-variant-numeric: tabular-nums;
+}
+.wzm-bar-total strong {
+  color: var(--azul);
+  font-size: 1.1rem;
+}
+.wzm-bar-btn {
+  flex: 0 0 auto;
+  min-width: 120px;
+}
+
+/* Alerta de cobro por antigüedad (21 d amarillo, 30 d rojo) */
+.ops-rx-cobro {
+  display: inline-block;
+  min-width: 44px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ops-rx-cobro-ok {
+  color: #15803d;
+  background: #dcfce7;
+}
+.ops-rx-cobro-amarillo {
+  color: #92400e;
+  background: #fef3c7;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+}
+.ops-rx-cobro-rojo {
+  color: #b91c1c;
+  background: #fee2e2;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.4);
+}
+.table tr.ops-rx-row-amarillo > td {
+  background: #fffbeb;
+}
+.table tr.ops-rx-row-amarillo > td:first-child {
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+.table tr.ops-rx-row-rojo > td {
+  background: #fef2f2;
+}
+.table tr.ops-rx-row-rojo > td:first-child {
+  box-shadow: inset 3px 0 0 #ef4444;
+}
+
+.ops-rx-alerta-txt {
+  font-weight: 700;
+}
+.ops-rx-alerta-rojo {
+  color: #b91c1c;
+}
+.ops-rx-alerta-amarillo {
+  color: #b45309;
+}
