@@ -5230,3 +5230,22 @@ p {
 .wzd-col-precio {
   text-align: right;
 }
+
+/* Encabezado de la revisión (paso 3) */
+.wz-rev-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--borde);
+}
+.wz-rev-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.wz-rev-head p {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+}
