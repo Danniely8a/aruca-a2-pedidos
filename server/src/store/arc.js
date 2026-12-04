@@ -1614,5 +1614,60 @@ export const arcStore = {
     return rows;
   },
 
+  // Ítems (productos) de un documento de cuentas por cobrar.
+  // El CxC guarda el pedido de origen en cxc_documentoorigen (ej. "PED:202611000109/").
+  // Los ítems viven en arc_detalletranvtas con dtv_documento = ese número.
+  async listReceivableItems({ numero, vendedor = '', esAdmin = false } = {}) {
+    if (!numero) return { numero, items: [], linked: false };
+
+    const { rows: cxc } = await q(
+      `select cxc_documentoorigen, cxc_nrovendedor, cxc_codigo
+         from arc_cuentasxcobrar
+        where cxc_numero = $1
+        limit 1`,
+      [numero]
+    );
+    if (!cxc[0]) return { numero, items: [], linked: false, notFound: true };
+
+    // Control de acceso: el vendedor solo ve sus documentos.
+    if (!esAdmin && String(cxc[0].cxc_nrovendedor || '') !== String(vendedor)) {
+      const err = new Error('No tienes acceso a este documento');
+      err.status = 403;
+      throw err;
+    }
+
+    const origen = String(cxc[0].cxc_documentoorigen || '');
+    const documentoVenta = origen.replace(/[^0-9]/g, '');
+    if (!documentoVenta) {
+      return { numero, items: [], linked: false };
+    }
+
+    const { rows } = await q(
+      `select d.dtv_linea as linea,
+              d.dtv_codigo as codigo,
+              coalesce(i.inv_descripcion, d.dtv_descripcionoferta, d.dtv_codigo) as descripcion,
+              d.dtv_cantidad as cantidad,
+              d.dtv_preciodeventa as precio_usd
+         from arc_detalletranvtas d
+         left join arc_inventario i on i.inv_codigo = d.dtv_codigo
+        where d.dtv_documento = $1
+        order by d.dtv_linea`,
+      [documentoVenta]
+    );
+
+    return {
+      numero,
+      documento: documentoVenta,
+      linked: rows.length > 0,
+      items: rows.map((r) => ({
+        linea: Number(r.linea || 0),
+        codigo: r.codigo,
+        descripcion: r.descripcion || r.codigo,
+        cantidad: Number(r.cantidad || 0),
+        precio_usd: Number(r.precio_usd || 0)
+      }))
+    };
+  },
+
   estados: () => ESTADOS.map((e) => e.nombre)
 };

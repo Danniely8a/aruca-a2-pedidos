@@ -26,6 +26,18 @@ router.get(
   })
 );
 
+// Ítems (productos) de un documento de cuentas por cobrar, para el modal.
+router.get(
+  '/cuentas-por-cobrar/documento',
+  asyncHandler(async (req, res) => {
+    const { vendedor, esAdmin } = await alcance(req);
+    const numero = req.query.numero || '';
+    if (!numero) return res.json({ numero, items: [], linked: false });
+    const datos = await store.listReceivableItems({ numero, vendedor, esAdmin });
+    res.json(datos);
+  })
+);
+
 router.get(
   '/cuentas-por-cobrar',
   asyncHandler(async (req, res) => {

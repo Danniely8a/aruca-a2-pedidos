@@ -64,6 +64,29 @@ export default function Receivables() {
   const [estado, setEstado] = useState('todos');
   const [textoDoc, setTextoDoc] = useState('');
 
+  // Modal de ítems del documento.
+  const [docModal, setDocModal] = useState(null); // numero
+  const [docItems, setDocItems] = useState(null);
+  const [docCargando, setDocCargando] = useState(false);
+  const [docError, setDocError] = useState('');
+
+  const abrirDocumento = (numero) => {
+    setDocModal(numero);
+    setDocItems(null);
+    setDocError('');
+    setDocCargando(true);
+    api(`/api/cuentas-por-cobrar/documento?numero=${encodeURIComponent(numero)}`)
+      .then((d) => setDocItems(d))
+      .catch((e) => setDocError(e.message))
+      .finally(() => setDocCargando(false));
+  };
+
+  const cerrarDocumento = () => {
+    setDocModal(null);
+    setDocItems(null);
+    setDocError('');
+  };
+
   useEffect(() => {
     if (!esAdmin) return;
     api('/api/cuentas-por-cobrar/vendedores')
@@ -215,7 +238,16 @@ export default function Receivables() {
                           <td className="ops-rx-tabnum">{fecha(d.emission_date)}</td>
                           <td className="ops-rx-tabnum">{fecha(d.due_date)}</td>
                           <td className={nd.cls}>{nd.label}</td>
-                          <td className="ops-rx-tabnum">{d.document_number}</td>
+                          <td className="ops-rx-tabnum">
+                            <button
+                              type="button"
+                              className="ops-rx-docbtn"
+                              onClick={() => abrirDocumento(d.document_number)}
+                              title="Ver ítems del documento"
+                            >
+                              {d.document_number} <span aria-hidden>▸</span>
+                            </button>
+                          </td>
                           <td className="right ops-rx-tabnum">
                             {moneyUsd(d.balance_usd)}
                           </td>
@@ -238,6 +270,17 @@ export default function Receivables() {
             )}
           </>
         ) : null}
+
+        {docModal && (
+          <DocItemsModal
+            numero={docModal}
+            data={docItems}
+            cargando={docCargando}
+            error={docError}
+            onClose={cerrarDocumento}
+            onRetry={() => abrirDocumento(docModal)}
+          />
+        )}
       </div>
     );
   }
@@ -337,6 +380,99 @@ export default function Receivables() {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+// Modal con los ítems (productos) de un documento de cuentas por cobrar.
+function DocItemsModal({ numero, data, cargando, error, onClose, onRetry }) {
+  const items = data?.items || [];
+  const total = items.reduce(
+    (s, it) => s + Number(it.cantidad || 0) * Number(it.precio_usd || 0),
+    0
+  );
+  return (
+    <div className="ops-modal-backdrop" onClick={onClose}>
+      <div
+        className="ops-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Ítems del documento ${numero}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="ops-modal-head">
+          <div>
+            <h3>Documento {numero}</h3>
+            <p className="muted ops-small">
+              {items.length} ítem{items.length === 1 ? '' : 's'}
+            </p>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+            ✕
+          </button>
+        </div>
+
+        <div className="ops-modal-body">
+          {cargando ? (
+            <p className="empty">Cargando ítems…</p>
+          ) : error ? (
+            <div className="alert alert-error">
+              {error}{' '}
+              <button className="link" onClick={onRetry}>
+                Reintentar
+              </button>
+            </div>
+          ) : items.length === 0 ? (
+            <p className="empty">
+              Este documento no tiene ítems detallados (suele ser un saldo
+              inicial o un documento sin pedido asociado).
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table ops-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Producto</th>
+                    <th scope="col" className="right">Cant.</th>
+                    <th scope="col" className="right">Precio USD</th>
+                    <th scope="col" className="right">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((it) => (
+                    <tr key={`${it.linea}-${it.codigo}`}>
+                      <td className="ops-rx-tabnum">{it.codigo}</td>
+                      <td>{it.descripcion}</td>
+                      <td className="right ops-rx-tabnum">{it.cantidad}</td>
+                      <td className="right ops-rx-tabnum">{moneyUsd(it.precio_usd)}</td>
+                      <td className="right ops-rx-tabnum">
+                        {moneyUsd(Number(it.cantidad || 0) * Number(it.precio_usd || 0))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={4} scope="row">
+                      <strong>Total</strong>
+                    </td>
+                    <td className="right ops-rx-tabnum">
+                      <strong>{moneyUsd(total)}</strong>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="ops-modal-foot">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cerrar
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
