@@ -33,6 +33,8 @@ export default function ProductoBuscador({
   const [recientes, setRecientes] = useState([]);
   const boxRef = useRef(null);
   const inputRef = useRef(null);
+  // Evita reabrir la lista justo después de seleccionar un producto.
+  const noReabrirRef = useRef(false);
 
   // Catálogo liviano: pinta resultados al instante mientras llega la búsqueda.
   useEffect(() => {
@@ -84,9 +86,21 @@ export default function ProductoBuscador({
     const onClick = (e) => {
       if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false);
     };
+    // Al desplazar la página se cierra el desplegable para no dejar la lista
+    // "pegada" tapando la tabla (especialmente en el teléfono).
+    const onScroll = (e) => {
+      if (!open) return;
+      // El scroll interno del propio desplegable no lo cierra.
+      if (e.target && e.target.closest && e.target.closest('.wz-resultados')) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, []);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     onOpenChange?.(open);
@@ -194,6 +208,9 @@ export default function ProductoBuscador({
     onSelect(p);
     setQ('');
     setCategoria('');
+    // Al devolver el foco al buscador para seguir tecleando, NO se debe
+    // reabrir la lista de resultados (el onFocus la abriría otra vez).
+    noReabrirRef.current = true;
     inputRef.current?.focus();
   };
 
@@ -240,6 +257,11 @@ export default function ProductoBuscador({
           placeholder="Buscar por código, descripción o categoría…"
           value={q}
           onFocus={async () => {
+            // Si venimos de seleccionar un producto, no reabrir la lista.
+            if (noReabrirRef.current) {
+              noReabrirRef.current = false;
+              return;
+            }
             setOpen(true);
             await cargarCatalogo();
           }}

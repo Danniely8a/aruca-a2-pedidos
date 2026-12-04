@@ -29,6 +29,24 @@ const nivelDias = (days) => {
   return { cls: 'ops-rx-aldia', label: `${d} d` };
 };
 
+// Alerta de cobro por antigüedad desde la emisión:
+//   21–29 días -> amarillo, 30+ días -> rojo.
+const hoyISO = () => new Date().toISOString().slice(0, 10);
+const antiguedadDias = (emision) => {
+  if (!emision) return null;
+  const d = new Date(`${String(emision).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  const hoy = new Date(`${hoyISO()}T00:00:00`);
+  return Math.floor((hoy - d) / 86400000);
+};
+const nivelCobro = (emision) => {
+  const dias = antiguedadDias(emision);
+  if (dias == null) return null;
+  if (dias >= 30) return { nivel: 'rojo', label: `${dias} d`, dias };
+  if (dias >= 21) return { nivel: 'amarillo', label: `${dias} d`, dias };
+  return { nivel: 'ok', label: `${dias} d`, dias };
+};
+
 const ESTADOS = [
   { id: 'todos', label: 'Todos' },
   { id: 'vencidos', label: 'Vencidos' },
@@ -138,7 +156,22 @@ export default function Receivables() {
     const porVencer = rows.filter(
       (d) => Number(d.days) >= 0 && Number(d.days) <= 7
     ).length;
-    return { rows, total: Number(total.toFixed(2)), vencidos, porVencer };
+    // Alertas por antigüedad de cobro.
+    let rojo = 0;
+    let amarillo = 0;
+    rows.forEach((d) => {
+      const nc = nivelCobro(d.emission_date);
+      if (!nc) return;
+      if (nc.nivel === 'rojo') rojo += 1;
+      else if (nc.nivel === 'amarillo') amarillo += 1;
+    });
+    return {
+      rows,
+      total: Number(total.toFixed(2)),
+      vencidos,
+      porVencer,
+      alertas: { rojo, amarillo }
+    };
   }, [detalle, estado, textoDoc]);
 
   // ---------- DETALLE ----------
@@ -214,6 +247,18 @@ export default function Receivables() {
                 ? ` · ${derivado.vencidos} vencido${derivado.vencidos === 1 ? '' : 's'}`
                 : ''}
               {derivado.porVencer > 0 ? ` · ${derivado.porVencer} por vencer` : ''}
+              {derivado.alertas.rojo > 0 ? (
+                <span className="ops-rx-alerta-txt ops-rx-alerta-rojo">
+                  {' '}
+                  · {derivado.alertas.rojo} +30 d
+                </span>
+              ) : null}
+              {derivado.alertas.amarillo > 0 ? (
+                <span className="ops-rx-alerta-txt ops-rx-alerta-amarillo">
+                  {' '}
+                  · {derivado.alertas.amarillo} +21 d
+                </span>
+              ) : null}
             </p>
 
             {derivado.rows.length === 0 ? (
@@ -226,6 +271,7 @@ export default function Receivables() {
                       <th scope="col">Emisión</th>
                       <th scope="col">Vencimiento</th>
                       <th scope="col">Días</th>
+                      <th scope="col">Cobro</th>
                       <th scope="col">Nº Documento</th>
                       <th scope="col" className="right">Saldo (USD)</th>
                     </tr>
@@ -233,11 +279,30 @@ export default function Receivables() {
                   <tbody>
                     {derivado.rows.map((d, i) => {
                       const nd = nivelDias(d.days);
+                      const nc = nivelCobro(d.emission_date);
                       return (
-                        <tr key={`${d.document_number}-${i}`}>
+                        <tr
+                          key={`${d.document_number}-${i}`}
+                          className={
+                            nc?.nivel === 'rojo'
+                              ? 'ops-rx-row-rojo'
+                              : nc?.nivel === 'amarillo'
+                                ? 'ops-rx-row-amarillo'
+                                : ''
+                          }
+                        >
                           <td className="ops-rx-tabnum">{fecha(d.emission_date)}</td>
                           <td className="ops-rx-tabnum">{fecha(d.due_date)}</td>
                           <td className={nd.cls}>{nd.label}</td>
+                          <td className="ops-rx-tabnum">
+                            {nc ? (
+                              <span className={`ops-rx-cobro ops-rx-cobro-${nc.nivel}`}>
+                                {nc.label}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
                           <td className="ops-rx-tabnum">
                             <button
                               type="button"
@@ -257,7 +322,7 @@ export default function Receivables() {
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={4} scope="row">
+                      <td colSpan={5} scope="row">
                         <strong>Total</strong>
                       </td>
                       <td className="right ops-rx-tabnum">

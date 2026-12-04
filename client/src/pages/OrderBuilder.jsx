@@ -24,10 +24,26 @@ const nuevoClienteVacio = {
 // Los documentos de A2 siempre se manejan en dólares.
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 
+// Detecta vista móvil (misma consulta que el resto de la app).
+function useEsMovil(consulta) {
+  const [coincide, setCoincide] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(consulta).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(consulta);
+    const on = () => setCoincide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [consulta]);
+  return coincide;
+}
+
 export default function OrderBuilder() {
   const cart = useCart();
   const toast = useToast();
   const navigate = useNavigate();
+  const soloMovil = useEsMovil('(max-width: 860px)');
   const [paso, setPaso] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
@@ -507,7 +523,90 @@ export default function OrderBuilder() {
         </section>
       )}
 
-      {paso === 2 && (
+      {paso === 2 && soloMovil && (
+        <div className="wzm">
+          {/* Buscador siempre arriba */}
+          <div className="wzm-buscador">
+            <ProductoBuscador
+              lista={cart.lista}
+              tipo={tipo}
+              onSelect={agregarProducto}
+              onSugerencias={setSugerencias}
+              onOpenChange={setBuscadorAbierto}
+            />
+          </div>
+
+          {/* Tabla compacta tipo hoja de cálculo */}
+          {lineas.length === 0 ? (
+            <div className="wzm-vacio">
+              <p>Busca por código o nombre y agrega productos.</p>
+            </div>
+          ) : (
+            <div className="wzm-tabla-wrap">
+              <table className="wzm-tabla">
+                <thead>
+                  <tr>
+                    <th scope="col" className="wzm-col-cod">Código</th>
+                    <th scope="col">Producto</th>
+                    <th scope="col" className="wzm-col-cant">Cant.</th>
+                    <th scope="col" className="wzm-col-precio">Precio</th>
+                    <th scope="col" className="wzm-col-del" aria-label="Quitar"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lineas.map((l) => (
+                    <tr
+                      key={l.producto.id}
+                      className={reciente === l.producto.id ? 'is-reciente' : ''}
+                    >
+                      <td className="wzm-col-cod wzm-cod">{l.producto.codigo}</td>
+                      <td className="wzm-nombre">
+                        {l.producto.descripcion}
+                        {l.esEspecial && (
+                          <span className="wzm-tag">especial</span>
+                        )}
+                      </td>
+                      <td className="wzm-col-cant">
+                        <input
+                          className="wzm-cant"
+                          type="number"
+                          min="0"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={l.cantidad}
+                          onChange={(e) =>
+                            cart.setCantidad(l.producto.id, e.target.value)
+                          }
+                          aria-label={`Cantidad de ${l.producto.descripcion}`}
+                        />
+                      </td>
+                      <td className="wzm-col-precio wzm-precio">
+                        <strong>{money(l.subtotal)}</strong>
+                        <span>{money(l.precio)} c/u</span>
+                      </td>
+                      <td className="wzm-col-del">
+                        <button
+                          type="button"
+                          className="wzm-del"
+                          aria-label={`Quitar ${l.producto.descripcion}`}
+                          onClick={() => {
+                            cart.removeItem(l.producto.id);
+                            if (reciente === l.producto.id) setReciente(null);
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {paso === 2 && !soloMovil && (
         <div className={`wz-productos ${buscadorAbierto || sugerencias.length > 0 ? 'is-buscando' : ''}`}>
           <div className="card wz-card wz-fijo">
             <ProductoBuscador
@@ -718,16 +817,20 @@ export default function OrderBuilder() {
       )}
 
       {paso === 2 && (
-        <div className={`wz-bar ${buscadorAbierto ? 'is-hidden' : ''}`}>
-          <div className="wz-bar-info">
-            <span>
-              {itemCount} producto{itemCount === 1 ? '' : 's'}
-            </span>
-            <strong>{money(cart.total)}</strong>
+        <div className={`wz-bar wzm-bar ${buscadorAbierto ? 'is-hidden' : ''}`}>
+          <div className="wzm-bar-meta">
+            <div>
+              <span>{itemCount} producto{itemCount === 1 ? '' : 's'}</span>
+              <strong>{cart.count} u.</strong>
+            </div>
+            <div className="wzm-bar-total">
+              <span>Total</span>
+              <strong>{money(cart.total)}</strong>
+            </div>
           </div>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary wzm-bar-btn"
             onClick={continuarDesdeProductos}
             disabled={itemCount === 0}
           >
