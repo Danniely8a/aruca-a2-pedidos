@@ -543,6 +543,12 @@ export const memoryStore = {
 
   listVendedores: async () => [],
 
+  listReceivableItems: async ({ numero = '' } = {}) => ({
+    numero,
+    items: [],
+    linked: false
+  }),
+
   estados: () => estados,
 
   _data: { usuarios, clientes, productos, pedidos }
