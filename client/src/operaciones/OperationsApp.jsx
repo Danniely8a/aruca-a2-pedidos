@@ -8,7 +8,6 @@ import OpsOrderDetail from './OpsOrderDetail.jsx';
 import OpsDeliveryNote from './OpsDeliveryNote.jsx';
 import OpsWorkers from './OpsWorkers.jsx';
 import OpsReports from './OpsReports.jsx';
-import OpsReceivables from './OpsReceivables.jsx';
 
 function Splash() {
   return (
@@ -58,10 +57,6 @@ export default function OperationsApp() {
               />
               <Route path="/operaciones/operarios" element={<OpsWorkers />} />
               <Route path="/operaciones/reportes" element={<OpsReports />} />
-              <Route
-                path="/operaciones/cuentas-por-cobrar"
-                element={<OpsReceivables />}
-              />
             </Route>
           </Route>
         </Route>

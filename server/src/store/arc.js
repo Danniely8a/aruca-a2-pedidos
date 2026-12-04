@@ -1548,6 +1548,7 @@ export const arcStore = {
           balance_ves: Number(r.balance_ves || 0),
           amount_usd: Number(r.amount_usd || 0),
           balance_usd: Number(r.balance_usd || 0),
+          vendor_code: r.vendor_code || '',
           vendor_name: r.vendor_name || '',
           // Días de mora: negativo = vencido, positivo = aún vigente.
           days: r.due_date

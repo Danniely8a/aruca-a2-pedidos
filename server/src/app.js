@@ -13,6 +13,7 @@ import dashboardRoutes from './routes/dashboard.js';
 import reportRoutes from './routes/reports.js';
 import settingsRoutes from './routes/settings.js';
 import operationsRoutes from './routes/operations.js';
+import receivablesRoutes from './routes/receivables.js';
 import { ApiError } from './middleware/errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -48,6 +49,7 @@ app.use('/api', catalogRoutes);
 app.use('/api', orderRoutes);
 app.use('/api', dashboardRoutes);
 app.use('/api', reportRoutes);
+app.use('/api', receivablesRoutes);
 app.use('/api/settings', settingsRoutes);
 
 // En local (fuera de Vercel) Express también sirve el build del cliente.

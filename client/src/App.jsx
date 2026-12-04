@@ -10,6 +10,7 @@ import OrderHistory from './pages/OrderHistory.jsx';
 import OrderDetail from './pages/OrderDetail.jsx';
 import Reports from './pages/Reports.jsx';
 import Settings from './pages/Settings.jsx';
+import Receivables from './pages/Receivables.jsx';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/pedidos" element={<OrderHistory />} />
         <Route path="/pedidos/:id" element={<OrderDetail />} />
         <Route path="/reportes" element={<Reports />} />
+        <Route path="/cuentas-por-cobrar" element={<Receivables />} />
         <Route path="/configuracion" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
