@@ -19,6 +19,7 @@ export default function Layout() {
     { to: '/productos', label: 'Productos', short: 'Productos', icon: '▦' },
     { to: '/clientes', label: 'Clientes', short: 'Clientes', icon: '☺' },
     { to: '/pedidos', label: 'Historial', short: 'Historial', icon: '≣' },
+    { to: '/cuentas-por-cobrar', label: 'Cuentas por cobrar', short: 'Cobros', icon: '₵' },
     { to: '/reportes', label: 'Reportes', short: 'Reportes', icon: '▥' },
     ...(user?.rol === 'admin'
       ? [{ to: '/configuracion', label: 'Configuración', short: 'Config.', icon: '⚙' }]
@@ -26,7 +27,7 @@ export default function Layout() {
   ];
 
   const MOBILE_NAV = NAV.filter((item) =>
-    ['/', '/pedido', '/productos', '/clientes', '/pedidos'].includes(item.to)
+    ['/', '/pedido', '/productos', '/clientes', '/pedidos', '/cuentas-por-cobrar'].includes(item.to)
   );
 
   const cerrarSesion = () => {

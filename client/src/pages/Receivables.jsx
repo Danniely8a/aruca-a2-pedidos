@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { opsApi } from './api.js';
+import { api } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
-// ---------- utilidades ----------
 const moneyUsd = (n) => {
   const v = Number(n || 0);
   const abs = Math.abs(v).toLocaleString('en-US', {
@@ -23,7 +22,6 @@ const fecha = (d) => {
   });
 };
 
-// Semáforo de días: negativo = vencido (rojo), 0-7 por vencer (ámbar), >7 al día.
 const nivelDias = (days) => {
   const d = Number(days || 0);
   if (d < 0) return { cls: 'ops-rx-vencido', label: `Vencida ${Math.abs(d)} d` };
@@ -47,7 +45,10 @@ function coincideEstado(doc, estado) {
   return true;
 }
 
-export default function OpsReceivables() {
+export default function Receivables() {
+  const { user } = useAuth();
+  const esAdmin = user?.rol === 'admin';
+
   const [vendedores, setVendedores] = useState([]);
   const [vendedorFiltro, setVendedorFiltro] = useState('');
   const [q, setQ] = useState('');
@@ -55,7 +56,7 @@ export default function OpsReceivables() {
   const [listaCargando, setListaCargando] = useState(true);
   const [listaError, setListaError] = useState('');
 
-  const [clienteSel, setClienteSel] = useState(null); // { client_code, client_name }
+  const [clienteSel, setClienteSel] = useState(null);
   const [detalle, setDetalle] = useState(null);
   const [detalleCargando, setDetalleCargando] = useState(false);
   const [detalleError, setDetalleError] = useState('');
@@ -64,41 +65,34 @@ export default function OpsReceivables() {
   const [textoDoc, setTextoDoc] = useState('');
 
   useEffect(() => {
-    opsApi('/api/operaciones/cuentas-por-cobrar/vendedores')
+    if (!esAdmin) return;
+    api('/api/cuentas-por-cobrar/vendedores')
       .then((d) => setVendedores(d.items || []))
       .catch(() => {});
-  }, []);
+  }, [esAdmin]);
 
   const cargarClientes = useCallback(() => {
     setListaCargando(true);
     setListaError('');
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
-    if (vendedorFiltro) params.set('vendedor', vendedorFiltro);
-    opsApi(`/api/operaciones/cuentas-por-cobrar?${params.toString()}`)
+    if (esAdmin && vendedorFiltro) params.set('vendedor', vendedorFiltro);
+    api(`/api/cuentas-por-cobrar?${params.toString()}`)
       .then((d) => setClientes(d.clients || []))
       .catch((e) => setListaError(e.message))
       .finally(() => setListaCargando(false));
-  }, [q, vendedorFiltro]);
+  }, [q, vendedorFiltro, esAdmin]);
 
   useEffect(() => {
     const t = setTimeout(cargarClientes, 250);
     return () => clearTimeout(t);
   }, [cargarClientes]);
 
-  const abrirCliente = (c) => {
-    setClienteSel(c);
-    setEstado('todos');
-    setTextoDoc('');
-  };
-
   const cargarDetalle = useCallback((codigo) => {
     if (!codigo) return;
     setDetalleCargando(true);
     setDetalleError('');
-    opsApi(
-      `/api/operaciones/cuentas-por-cobrar?client=${encodeURIComponent(codigo)}`
-    )
+    api(`/api/cuentas-por-cobrar?client=${encodeURIComponent(codigo)}`)
       .then((d) => setDetalle(d))
       .catch((e) => setDetalleError(e.message))
       .finally(() => setDetalleCargando(false));
@@ -108,7 +102,6 @@ export default function OpsReceivables() {
     if (clienteSel?.client_code) cargarDetalle(clienteSel.client_code);
   }, [clienteSel, cargarDetalle]);
 
-  // Cálculos derivados (filas filtradas y totales).
   const derivado = useMemo(() => {
     const docs = detalle?.documents || [];
     const t = textoDoc.trim().toLowerCase();
@@ -122,15 +115,10 @@ export default function OpsReceivables() {
     const porVencer = rows.filter(
       (d) => Number(d.days) >= 0 && Number(d.days) <= 7
     ).length;
-    return {
-      rows,
-      total: Number(total.toFixed(2)),
-      vencidos,
-      porVencer
-    };
+    return { rows, total: Number(total.toFixed(2)), vencidos, porVencer };
   }, [detalle, estado, textoDoc]);
 
-  // ---------- VISTA DETALLE ----------
+  // ---------- DETALLE ----------
   if (clienteSel) {
     const cli = detalle?.client;
     return (
@@ -199,7 +187,9 @@ export default function OpsReceivables() {
 
             <p className="muted ops-small">
               {derivado.rows.length} movimiento{derivado.rows.length === 1 ? '' : 's'}
-              {derivado.vencidos > 0 ? ` · ${derivado.vencidos} vencido${derivado.vencidos === 1 ? '' : 's'}` : ''}
+              {derivado.vencidos > 0
+                ? ` · ${derivado.vencidos} vencido${derivado.vencidos === 1 ? '' : 's'}`
+                : ''}
               {derivado.porVencer > 0 ? ` · ${derivado.porVencer} por vencer` : ''}
             </p>
 
@@ -252,13 +242,17 @@ export default function OpsReceivables() {
     );
   }
 
-  // ---------- VISTA LISTA ----------
+  // ---------- LISTA ----------
   return (
     <div className="page">
       <div className="page-head">
         <div>
           <h1>Cuentas por Cobrar</h1>
-          <p className="muted">Saldos pendientes de clientes (en dólares).</p>
+          <p className="muted">
+            {esAdmin
+              ? 'Saldos pendientes de clientes (en dólares).'
+              : 'Saldos pendientes de tus clientes (en dólares).'}
+          </p>
         </div>
         <div className="page-actions">
           <button className="btn btn-ghost" onClick={cargarClientes} disabled={listaCargando}>
@@ -274,18 +268,20 @@ export default function OpsReceivables() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select
-          className="input select"
-          value={vendedorFiltro}
-          onChange={(e) => setVendedorFiltro(e.target.value)}
-        >
-          <option value="">Todos los vendedores</option>
-          {vendedores.map((v) => (
-            <option key={v.codigo} value={v.codigo}>
-              {v.nombre}
-            </option>
-          ))}
-        </select>
+        {esAdmin && (
+          <select
+            className="input select"
+            value={vendedorFiltro}
+            onChange={(e) => setVendedorFiltro(e.target.value)}
+          >
+            <option value="">Todos los vendedores</option>
+            {vendedores.map((v) => (
+              <option key={v.codigo} value={v.codigo}>
+                {v.nombre}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {listaError && (
@@ -317,14 +313,14 @@ export default function OpsReceivables() {
                 type="button"
                 key={c.client_code}
                 className="ops-rx-cliente"
-                onClick={() => abrirCliente(c)}
+                onClick={() => setClienteSel(c)}
               >
                 <div className="ops-rx-cliente-info">
                   <span className="ops-rx-avatar">{c.client_name.charAt(0)}</span>
                   <div>
                     <strong>{c.client_name}</strong>
                     <span className="muted ops-small">
-                      {[c.client_code, c.client_rif, c.vendor_name]
+                      {[c.client_code, c.client_rif, esAdmin ? c.vendor_name : '']
                         .filter(Boolean)
                         .join(' · ')}
                     </span>

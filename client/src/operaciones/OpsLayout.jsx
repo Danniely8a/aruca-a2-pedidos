@@ -41,7 +41,6 @@ export default function OpsLayout() {
     { to: '/operaciones/pedidos', label: 'Pedidos', short: 'Pedidos', icon: 'PE' },
     ...(esJefe
       ? [
-          { to: '/operaciones/cuentas-por-cobrar', label: 'Cuentas por cobrar', short: 'Cobros', icon: 'CC' },
           { to: '/operaciones/operarios', label: 'Operarios', short: 'Equipo', icon: 'OP' },
           { to: '/operaciones/reportes', label: 'Reportes', short: 'Tiempos', icon: 'RE' }
         ]
