@@ -5200,3 +5200,33 @@ p {
   background: #fee2e2;
   color: #b91c1c;
 }
+
+/* Cabecera de columnas de la lista de productos (escritorio) */
+.wzd-cols {
+  display: grid;
+  grid-template-columns: 1fr 72px 110px 40px;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 18px;
+  background: #f4f6fb;
+  border-bottom: 1px solid var(--borde);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.wzd-col-info {
+  display: flex;
+  gap: 10px;
+}
+.wzd-col-cod {
+  min-width: 56px;
+  display: inline-block;
+}
+.wzd-col-cant {
+  text-align: center;
+}
+.wzd-col-precio {
+  text-align: right;
+}
