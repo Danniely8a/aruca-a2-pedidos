@@ -225,6 +225,48 @@ async function asignarZona(orderId, zona) {
   }
 }
 
+// Calendario por defecto: qué zona corresponde a cada día (1=lunes..5=viernes).
+const CALENDARIO_DEFAULT = [
+  { dia: 1, nombre: 'Lunes', zona: 'Guarenas-Guatire' },
+  { dia: 2, nombre: 'Martes', zona: 'Oeste' },
+  { dia: 3, nombre: 'Miércoles', zona: 'Este' },
+  { dia: 4, nombre: 'Jueves', zona: 'Centro' },
+  { dia: 5, nombre: 'Viernes', zona: 'Mariches' }
+];
+
+async function getCalendario() {
+  const { rows } = await q(
+    `select valor from app_despacho_config where clave = 'calendario' limit 1`
+  );
+  if (rows[0]?.valor && Array.isArray(rows[0].valor)) return rows[0].valor;
+  return CALENDARIO_DEFAULT;
+}
+
+async function setCalendario(calendario) {
+  if (!Array.isArray(calendario) || calendario.length === 0) {
+    throw error(400, 'Calendario inválido');
+  }
+  // Normaliza: cada entrada { dia, nombre, zona }.
+  const limpio = calendario
+    .filter((c) => c && c.dia != null)
+    .map((c) => ({
+      dia: Number(c.dia),
+      nombre: texto(c.nombre) || CALENDARIO_DEFAULT.find((d) => d.dia === Number(c.dia))?.nombre || '',
+      zona: texto(c.zona)
+    }))
+    .sort((a, b) => a.dia - b.dia);
+
+  // Upsert (la tabla puede no tener id; clave es PK).
+  await q(
+    `insert into app_despacho_config (clave, valor, actualizado_en)
+     values ('calendario', $1::jsonb, now())
+     on conflict (clave) do update
+       set valor = excluded.valor, actualizado_en = now()`,
+    [JSON.stringify(limpio)]
+  );
+  return limpio;
+}
+
 // Zonas existentes (para sugerencias en el selector).
 async function listZonas() {
   const { rows } = await q(
@@ -289,5 +331,7 @@ export const despachoStore = {
   marcarViernes,
   asignarZona,
   listZonas,
+  getCalendario,
+  setCalendario,
   reporteDespacho
 };
