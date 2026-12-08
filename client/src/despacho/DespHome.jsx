@@ -38,7 +38,7 @@ const SIN_ZONA = 'Sin zona';
 
 export default function DespHome() {
   const { user } = useDespAuth();
-  const [tab, setTab] = useState('por_recibir');
+  const [tab, setTab] = useState('todos');
   const [items, setItems] = useState([]);
   const [resumen, setResumen] = useState({ por_recibir: 0, en_camino: 0, entregados: 0 });
   const [zonas, setZonas] = useState([]);
@@ -70,14 +70,9 @@ export default function DespHome() {
       .then((d) => {
         const cal = d.calendario || [];
         setCalendario(cal);
-        if (!filtroInicializado) {
-          const hoyDia = diaHoy();
-          const delDia = cal.find((c) => Number(c.dia) === hoyDia);
-          // Si el día de hoy tiene una sola zona, se filtra por ella; si tiene
-          // varias, no se filtra (para ver todas).
-          if (delDia?.zonas?.length === 1) setZonaFiltro(delDia.zonas[0]);
-          setFiltroInicializado(true);
-        }
+        // Al abrir no se filtra por zona (se muestran todos los pedidos); el
+        // día de hoy solo se resalta en el calendario.
+        setFiltroInicializado(true);
       })
       .catch(() => {});
   }, [filtroInicializado]);
