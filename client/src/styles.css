@@ -5683,3 +5683,11 @@ p {
 .desp-dia-zona {
   word-break: break-word;
 }
+
+.desp-detalle-tiempos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 10px;
+  color: var(--muted);
+}

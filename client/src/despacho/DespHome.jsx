@@ -465,6 +465,8 @@ export default function DespHome() {
 
                   <div className="desp-meta">
                     <span>Validado: {formatFecha(p.validado_en)}</span>
+                    {p.recibido_en && <span>Recibido: {formatFecha(p.recibido_en)}</span>}
+                    {p.entregado_en && <span>Entregado: {formatFecha(p.entregado_en)}</span>}
                     {p.despachador_nombre && <span>Despacha: {p.despachador_nombre}</span>}
                     {p.vendedor_nombre && <span>Vendedor: {p.vendedor_nombre}</span>}
                   </div>
@@ -632,6 +634,12 @@ function DetalleModal({ data, onClose }) {
               <span aria-hidden>📍</span> {despacho.cliente_direccion}
             </p>
           )}
+          <div className="desp-detalle-tiempos ops-small">
+            <span>Validado: {formatFecha(despacho?.validado_en)}</span>
+            {despacho?.recibido_en && <span>Recibido: {formatFecha(despacho.recibido_en)}</span>}
+            {despacho?.entregado_en && <span>Entregado: {formatFecha(despacho.entregado_en)}</span>}
+            {despacho?.despachador_nombre && <span>Despacha: {despacho.despachador_nombre}</span>}
+          </div>
           {despacho?.receptor && (
             <p className="ops-small">Recibió: <strong>{despacho.receptor}</strong></p>
           )}
