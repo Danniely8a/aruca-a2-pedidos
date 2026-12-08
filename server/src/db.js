@@ -214,6 +214,13 @@ export async function ensureAppSchema() {
   await pool.query(
     'alter table app_despachos add column if not exists zona text'
   ).catch(() => {});
+  // Datos de la entrega: quién recibió y observación.
+  await pool.query(
+    'alter table app_despachos add column if not exists receptor text'
+  ).catch(() => {});
+  await pool.query(
+    'alter table app_despachos add column if not exists nota_entrega text'
+  ).catch(() => {});
 
   // Configuración editable del calendario de despacho (zona por día).
   await pool.query(`
