@@ -232,19 +232,40 @@ async function asignarZona(orderId, zona) {
 }
 
 // Calendario por defecto: qué zona corresponde a cada día (1=lunes..5=viernes).
+// Cada día puede atender varias zonas.
 const CALENDARIO_DEFAULT = [
-  { dia: 1, nombre: 'Lunes', zona: 'Guarenas-Guatire' },
-  { dia: 2, nombre: 'Martes', zona: 'Oeste' },
-  { dia: 3, nombre: 'Miércoles', zona: 'Este' },
-  { dia: 4, nombre: 'Jueves', zona: 'Centro' },
-  { dia: 5, nombre: 'Viernes', zona: 'Mariches' }
+  { dia: 1, nombre: 'Lunes', zonas: ['Guarenas-Guatire', 'Mariches'] },
+  { dia: 2, nombre: 'Martes', zonas: ['Antes de Plaza Venezuela'] },
+  { dia: 3, nombre: 'Miércoles', zonas: ['Oeste'] },
+  { dia: 4, nombre: 'Jueves', zonas: ['Altos Mirandinos'] },
+  { dia: 5, nombre: 'Viernes', zonas: ['Este', 'Eagle Transporte'] }
 ];
+
+// Convierte una entrada del calendario al formato { dia, nombre, zonas: [] }.
+// Soporta el formato viejo { zona } para migrar sin perder datos.
+function normalizarDia(c) {
+  const zonas = Array.isArray(c?.zonas)
+    ? c.zonas.map((z) => texto(z)).filter(Boolean)
+    : texto(c?.zona)
+      ? [texto(c.zona)]
+      : [];
+  return {
+    dia: Number(c?.dia),
+    nombre:
+      texto(c?.nombre) ||
+      CALENDARIO_DEFAULT.find((d) => d.dia === Number(c?.dia))?.nombre ||
+      '',
+    zonas
+  };
+}
 
 async function getCalendario() {
   const { rows } = await q(
     `select valor from app_despacho_config where clave = 'calendario' limit 1`
   );
-  if (rows[0]?.valor && Array.isArray(rows[0].valor)) return rows[0].valor;
+  if (rows[0]?.valor && Array.isArray(rows[0].valor)) {
+    return rows[0].valor.map(normalizarDia).sort((a, b) => a.dia - b.dia);
+  }
   return CALENDARIO_DEFAULT;
 }
 
@@ -252,14 +273,9 @@ async function setCalendario(calendario) {
   if (!Array.isArray(calendario) || calendario.length === 0) {
     throw error(400, 'Calendario inválido');
   }
-  // Normaliza: cada entrada { dia, nombre, zona }.
   const limpio = calendario
     .filter((c) => c && c.dia != null)
-    .map((c) => ({
-      dia: Number(c.dia),
-      nombre: texto(c.nombre) || CALENDARIO_DEFAULT.find((d) => d.dia === Number(c.dia))?.nombre || '',
-      zona: texto(c.zona)
-    }))
+    .map(normalizarDia)
     .sort((a, b) => a.dia - b.dia);
 
   // Upsert (la tabla puede no tener id; clave es PK).
@@ -275,10 +291,14 @@ async function setCalendario(calendario) {
 
 // Zonas existentes (para sugerencias en el selector).
 async function listZonas() {
+  // Zonas usadas en pedidos + todas las zonas del calendario (para el selector).
   const { rows } = await q(
-    `select distinct zona from app_despachos where zona is not null and zona <> '' order by zona`
+    `select distinct zona from app_despachos where zona is not null and zona <> ''`
   );
-  return rows.map((r) => r.zona);
+  const set = new Set(rows.map((r) => r.zona));
+  const cal = await getCalendario();
+  cal.forEach((c) => (c.zonas || []).forEach((z) => set.add(z)));
+  return [...set].sort((a, b) => a.localeCompare(b));
 }
 
 // Marca/desmarca un pedido como "transporte del viernes".

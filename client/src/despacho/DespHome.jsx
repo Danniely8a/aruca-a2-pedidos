@@ -70,7 +70,9 @@ export default function DespHome() {
         if (!filtroInicializado) {
           const hoyDia = diaHoy();
           const delDia = cal.find((c) => Number(c.dia) === hoyDia);
-          if (delDia?.zona) setZonaFiltro(delDia.zona);
+          // Si el día de hoy tiene una sola zona, se filtra por ella; si tiene
+          // varias, no se filtra (para ver todas).
+          if (delDia?.zonas?.length === 1) setZonaFiltro(delDia.zonas[0]);
           setFiltroInicializado(true);
         }
       })
@@ -103,23 +105,40 @@ export default function DespHome() {
 
   const diaDeZona = (zona) => {
     const z = String(zona || '').toLowerCase().trim();
-    const match = calendario.find((c) => String(c.zona || '').toLowerCase() === z);
+    if (!z) return null;
+    const match = calendario.find((c) =>
+      (c.zonas || []).some((x) => String(x || '').toLowerCase() === z)
+    );
     return match ? match.nombre : null;
   };
 
   const abrirEdicion = () => {
-    setBorrador(calendario.map((c) => ({ ...c })));
+    setBorrador(
+      calendario.map((c) => ({
+        dia: c.dia,
+        nombre: c.nombre,
+        zonasTexto: (c.zonas || []).join(', ')
+      }))
+    );
     setEditando(true);
   };
 
   const guardarCalendario = async () => {
     setGuardandoCal(true);
     try {
+      const calendarioEnvio = borrador.map((c) => ({
+        dia: c.dia,
+        nombre: c.nombre,
+        zonas: String(c.zonasTexto || '')
+          .split(',')
+          .map((z) => z.trim())
+          .filter(Boolean)
+      }));
       const d = await despApi('/api/despacho/calendario', {
         method: 'PUT',
-        body: { calendario: borrador }
+        body: { calendario: calendarioEnvio }
       });
-      setCalendario(d.calendario || borrador);
+      setCalendario(d.calendario || calendarioEnvio);
       setEditando(false);
     } catch (e) {
       setError(e.message);
@@ -192,7 +211,7 @@ export default function DespHome() {
 
   const opcionesZona = useMemo(() => {
     const set = new Set(ZONAS_DISPONIBLES);
-    calendario.forEach((c) => c.zona && set.add(c.zona));
+    calendario.forEach((c) => (c.zonas || []).forEach((x) => x && set.add(x)));
     zonas.forEach((z) => set.add(z));
     items.forEach((p) => {
       if (p.zona) set.add(p.zona);
@@ -219,7 +238,7 @@ export default function DespHome() {
       if (!porZona.has(z)) porZona.set(z, []);
       porZona.get(z).push(p);
     }
-    const ordenDias = calendario.map((c) => c.zona);
+    const ordenDias = calendario.flatMap((c) => c.zonas || []);
     return [...porZona.entries()].sort(([a], [b]) => {
       if (a === SIN_ZONA) return 1;
       if (b === SIN_ZONA) return -1;
@@ -309,31 +328,40 @@ export default function DespHome() {
               <span className="desp-dia-nombre">{c.nombre}</span>
               <input
                 className="input"
-                value={c.zona}
+                value={c.zonasTexto}
                 onChange={(e) =>
-                  setBorrador((b) => b.map((x, i) => (i === idx ? { ...x, zona: e.target.value } : x)))
+                  setBorrador((b) =>
+                    b.map((x, i) => (i === idx ? { ...x, zonasTexto: e.target.value } : x))
+                  )
                 }
-                placeholder="Zona"
-                aria-label={`Zona del ${c.nombre}`}
+                placeholder="Zonas (separadas por coma)"
+                aria-label={`Zonas del ${c.nombre}`}
               />
             </div>
           ))}
+          <p className="muted ops-small desp-edit-hint">
+            Separa varias zonas con coma, por ejemplo: «Guarenas-Guatire, Mariches».
+          </p>
         </div>
       ) : (
         <div className="desp-calendario no-print">
           {calendario.map((c) => {
             const activo = Number(c.dia) === hoy;
-            const n = items.filter((p) => p.zona === c.zona).length;
+            const zonasDia = c.zonas || [];
+            const n = items.filter((p) => zonasDia.includes(p.zona)).length;
+            const filtrado = zonasDia.length === 1 && zonaFiltro === zonasDia[0];
             return (
               <button
                 key={c.dia}
                 type="button"
-                className={`desp-dia ${activo ? 'is-hoy' : ''} ${zonaFiltro === c.zona ? 'is-activo' : ''}`}
-                onClick={() => setZonaFiltro(zonaFiltro === c.zona ? '' : c.zona)}
-                title={`Ver pedidos de ${c.zona}`}
+                className={`desp-dia ${activo ? 'is-hoy' : ''} ${filtrado ? 'is-activo' : ''}`}
+                onClick={() =>
+                  setZonaFiltro(zonasDia.length === 1 ? (filtrado ? '' : zonasDia[0]) : '')
+                }
+                title={zonasDia.join(' · ')}
               >
                 <span className="desp-dia-nombre">{c.nombre}</span>
-                <span className="desp-dia-zona">{c.zona}</span>
+                <span className="desp-dia-zona">{zonasDia.join(' · ') || 'Sin zona'}</span>
                 {n > 0 && <span className="desp-dia-count">{n}</span>}
               </button>
             );

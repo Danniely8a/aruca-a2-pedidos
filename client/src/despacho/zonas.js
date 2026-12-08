@@ -1,24 +1,14 @@
-// Organización semanal del transporte: cada día se atiende una zona.
-// Lunes Guarenas-Guatire · Martes Oeste · Miércoles Este · Jueves Centro ·
-// Viernes Mariches. (El calendario es editable desde la pantalla de Despacho.)
-export const CALENDARIO_DEFAULT = [
-  { dia: 1, nombre: 'Lunes', zona: 'Guarenas-Guatire' },
-  { dia: 2, nombre: 'Martes', zona: 'Oeste' },
-  { dia: 3, nombre: 'Miércoles', zona: 'Este' },
-  { dia: 4, nombre: 'Jueves', zona: 'Centro' },
-  { dia: 5, nombre: 'Viernes', zona: 'Mariches' }
-];
-
-// Zonas disponibles para asignar a un pedido aunque aún no tengan un día fijo
-// en el calendario. Se suman siempre al selector de zona.
+// Zonas disponibles para asignar a un pedido. Se suman siempre al selector.
+// (El calendario y qué zona va cada día se administra desde la pantalla de
+// Despacho y se guarda en el servidor.)
 export const ZONAS_DISPONIBLES = [
   'Guarenas-Guatire',
-  'Oeste',
-  'Este',
-  'Centro',
   'Mariches',
-  'La Guaira',
-  'Altos Mirandinos'
+  'Antes de Plaza Venezuela',
+  'Oeste',
+  'Altos Mirandinos',
+  'Este',
+  'Eagle Transporte'
 ];
 
 // Día de hoy (1=lunes … 5=viernes) o null si es fin de semana.
