@@ -87,7 +87,8 @@ const SQL = `
 async function listDespacho({ modo = 'por_recibir', despachadorId = null } = {}) {
   const where = [SQL];
   if (modo === 'por_recibir') {
-    where.push('and d.recibido_en is null');
+    // Pendientes de recibir en despacho: aún sin recibir y no entregados.
+    where.push('and d.recibido_en is null and o.entregado_en is null');
   } else if (modo === 'en_camino') {
     where.push('and d.recibido_en is not null and d.entregado_en is null');
   } else if (modo === 'entregados') {
