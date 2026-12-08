@@ -5490,3 +5490,77 @@ p {
   background: var(--azul);
   display: inline-block;
 }
+
+/* Calendario semanal de despacho */
+.desp-calendario {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.desp-dia {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.desp-dia:hover {
+  border-color: rgba(13, 56, 124, 0.3);
+}
+.desp-dia.is-hoy {
+  border-color: var(--azul);
+  box-shadow: 0 0 0 2px rgba(13, 56, 124, 0.15);
+  background: #f0f4fc;
+}
+.desp-dia-nombre {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.desp-dia-zona {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--texto);
+  line-height: 1.2;
+}
+.desp-dia-count {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--azul);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.desp-grupo-dia {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eef2f9;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+@media (max-width: 720px) {
+  .desp-calendario {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
