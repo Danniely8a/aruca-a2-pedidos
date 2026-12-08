@@ -28,6 +28,7 @@ const dur = (seg) => {
 const money = (n, c = '$') => `${c}${Number(n || 0).toFixed(2)}`;
 
 const TABS = [
+  { id: 'todos', label: 'Todos' },
   { id: 'por_recibir', label: 'Por recibir' },
   { id: 'en_camino', label: 'En camino' },
   { id: 'entregados', label: 'Entregados' }
@@ -42,7 +43,9 @@ export default function DespHome() {
   const [resumen, setResumen] = useState({ por_recibir: 0, en_camino: 0, entregados: 0 });
   const [zonas, setZonas] = useState([]);
   const [calendario, setCalendario] = useState([]);
+  const [despachadores, setDespachadores] = useState([]);
   const [zonaFiltro, setZonaFiltro] = useState('');
+  const [choferFiltro, setChoferFiltro] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -82,7 +85,9 @@ export default function DespHome() {
   const cargar = useCallback(() => {
     setLoading(true);
     setError('');
-    despApi(`/api/despacho/pedidos?modo=${tab}`)
+    const params = new URLSearchParams({ modo: tab });
+    if (choferFiltro) params.set('despachador_id', choferFiltro);
+    despApi(`/api/despacho/pedidos?${params.toString()}`)
       .then((d) => setItems(d.items || []))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
@@ -92,7 +97,10 @@ export default function DespHome() {
     despApi('/api/despacho/zonas')
       .then((d) => setZonas(d.items || []))
       .catch(() => {});
-  }, [tab]);
+    despApi('/api/despacho/despachadores')
+      .then((d) => setDespachadores(d.items || []))
+      .catch(() => {});
+  }, [tab, choferFiltro]);
 
   useEffect(() => {
     cargar();
@@ -389,7 +397,12 @@ export default function DespHome() {
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
-        <select className="input select" value={zonaFiltro} onChange={(e) => setZonaFiltro(e.target.value)}>
+        <select
+          className="input select"
+          value={zonaFiltro}
+          onChange={(e) => setZonaFiltro(e.target.value)}
+          aria-label="Filtrar por zona"
+        >
           <option value="">Todas las zonas</option>
           {opcionesZona.map((z) => (
             <option key={z} value={z}>
@@ -397,6 +410,19 @@ export default function DespHome() {
             </option>
           ))}
           <option value={SIN_ZONA}>{SIN_ZONA}</option>
+        </select>
+        <select
+          className="input select"
+          value={choferFiltro}
+          onChange={(e) => setChoferFiltro(e.target.value)}
+          aria-label="Filtrar por chofer"
+        >
+          <option value="">Todos los choferes</option>
+          {despachadores.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nombre}
+            </option>
+          ))}
         </select>
       </div>
 

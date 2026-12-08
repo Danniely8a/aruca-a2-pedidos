@@ -21,7 +21,9 @@ const segundos = (a, b) => {
 
 function mapPedido(r) {
   const recibido = r.recibido_en || null;
-  const entregado = r.entregado_en || null;
+  // Se considera entregado si lo marca despacho o si ya fue entregado en el
+  // pedido de operaciones (evita mostrar como "por recibir" algo ya entregado).
+  const entregado = r.entregado_en || r.ops_entregado_en || null;
   return {
     id: Number(r.trn_id_auto),
     numero: r.numero,
@@ -62,6 +64,7 @@ const SQL = `
          d.zona,
          coalesce(v.vnd_descripcion, t.trn_vendedorasignado) as vendedor_nombre,
          o.validado_en,
+         o.entregado_en as ops_entregado_en,
          d.id as despacho_id,
          d.despachador_id,
          op.nombre as despachador_nombre,
@@ -95,7 +98,8 @@ async function listDespacho({ modo = 'por_recibir', despachadorId = null } = {})
     where.push('and d.entregado_en is not null');
   }
   if (despachadorId) {
-    where.push('and (d.despachador_id is null or d.despachador_id = ' + Number(despachadorId) + ')');
+    // Filtro por chofer: solo los pedidos asignados a ese despachador.
+    where.push('and d.despachador_id = ' + Number(despachadorId));
   }
   const { rows } = await q(
     `${where.join(' ')}
@@ -290,6 +294,16 @@ async function setCalendario(calendario) {
   return limpio;
 }
 
+// Choferes/despachadores activos (rol despacho) para el filtro.
+async function listDespachadores() {
+  const { rows } = await q(
+    `select id, nombre from app_operarios
+      where rol = 'despacho' and activo is not false
+      order by nombre`
+  );
+  return rows.map((r) => ({ id: Number(r.id), nombre: r.nombre }));
+}
+
 // Zonas existentes (para sugerencias en el selector).
 async function listZonas() {
   // Zonas usadas en pedidos + todas las zonas del calendario (para el selector).
@@ -410,6 +424,7 @@ export const despachoStore = {
   marcarViernes,
   asignarZona,
   listZonas,
+  listDespachadores,
   getCalendario,
   setCalendario,
   getDetalle,

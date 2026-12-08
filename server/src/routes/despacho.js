@@ -20,8 +20,19 @@ router.get(
   requireDespacho,
   asyncHandler(async (req, res) => {
     const modo = req.query.modo || 'por_recibir';
-    const items = await despachoStore.listDespacho({ modo });
+    const despachadorId = req.query.despachador_id ? Number(req.query.despachador_id) : null;
+    const items = await despachoStore.listDespacho({ modo, despachadorId });
     res.json({ items, total: items.length });
+  })
+);
+
+// Choferes/despachadores (Leo, Nelson) para el filtro.
+router.get(
+  '/despachadores',
+  requireDespacho,
+  asyncHandler(async (_req, res) => {
+    const items = await despachoStore.listDespachadores();
+    res.json({ items });
   })
 );
 
