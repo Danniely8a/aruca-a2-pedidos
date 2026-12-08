@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { despApi, despPost } from './api.js';
 import { useDespAuth } from './DespAuthContext.jsx';
 
@@ -30,11 +30,15 @@ const TABS = [
   { id: 'entregados', label: 'Entregados' }
 ];
 
+const SIN_ZONA = 'Sin zona';
+
 export default function DespHome() {
   const { user } = useDespAuth();
   const [tab, setTab] = useState('por_recibir');
   const [items, setItems] = useState([]);
   const [resumen, setResumen] = useState({ por_recibir: 0, en_camino: 0, entregados: 0 });
+  const [zonas, setZonas] = useState([]);
+  const [zonaFiltro, setZonaFiltro] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [accion, setAccion] = useState(null);
@@ -48,6 +52,9 @@ export default function DespHome() {
       .finally(() => setLoading(false));
     despApi('/api/despacho/resumen')
       .then((d) => setResumen(d))
+      .catch(() => {});
+    despApi('/api/despacho/zonas')
+      .then((d) => setZonas(d.items || []))
       .catch(() => {});
   }, [tab]);
 
@@ -75,13 +82,43 @@ export default function DespHome() {
     );
   const entregar = (id) =>
     cambiar((pid) => despPost(`/api/despacho/pedidos/${pid}/entregar`, {}), id);
-  const toggleViernes = (id, actual) =>
+  const toggleTransporte = (id, actual) =>
     cambiar(
       (pid) => despPost(`/api/despacho/pedidos/${pid}/viernes`, { es_viernes: !actual }),
       id
     );
+  const asignarZona = (id, zona) =>
+    cambiar((pid) => despPost(`/api/despacho/pedidos/${pid}/zona`, { zona }), id);
 
   const esViernesHoy = new Date().getDay() === 5;
+
+  // Zonas para el desplegable: las guardadas + las que aparezcan en los pedidos.
+  const opcionesZona = useMemo(() => {
+    const set = new Set(zonas);
+    items.forEach((p) => {
+      if (p.zona) set.add(p.zona);
+    });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [zonas, items]);
+
+  // Agrupación por zona (con filtro).
+  const grupos = useMemo(() => {
+    const filtrados = zonaFiltro
+      ? items.filter((p) => (p.zona || SIN_ZONA) === zonaFiltro)
+      : items;
+    const map = new Map();
+    for (const p of filtrados) {
+      const z = p.zona || SIN_ZONA;
+      if (!map.has(z)) map.set(z, []);
+      map.get(z).push(p);
+    }
+    // "Sin zona" al final.
+    return [...map.entries()].sort(([a], [b]) => {
+      if (a === SIN_ZONA) return 1;
+      if (b === SIN_ZONA) return -1;
+      return a.localeCompare(b);
+    });
+  }, [items, zonaFiltro]);
 
   return (
     <div className="page">
@@ -101,7 +138,7 @@ export default function DespHome() {
 
       {esViernesHoy && (
         <div className="alert alert-info">
-          Hoy es viernes: recuerda marcar los pedidos como <strong>transporte del viernes</strong>.
+          Hoy es viernes: recuerda marcar los pedidos de <strong>transporte</strong>.
         </div>
       )}
 
@@ -129,18 +166,33 @@ export default function DespHome() {
         </div>
       </div>
 
-      <div className="chips chips-scroll ops-chips">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`chip ${tab === t.id ? 'active' : ''}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-            {resumen[t.id] != null ? ` (${resumen[t.id]})` : ''}
-          </button>
-        ))}
+      <div className="toolbar ops-toolbar">
+        <div className="chips chips-scroll ops-chips">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`chip ${tab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+              {resumen[t.id] != null ? ` (${resumen[t.id]})` : ''}
+            </button>
+          ))}
+        </div>
+        <select
+          className="input select"
+          value={zonaFiltro}
+          onChange={(e) => setZonaFiltro(e.target.value)}
+        >
+          <option value="">Todas las zonas</option>
+          {opcionesZona.map((z) => (
+            <option key={z} value={z}>
+              {z}
+            </option>
+          ))}
+          <option value={SIN_ZONA}>{SIN_ZONA}</option>
+        </select>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
@@ -149,90 +201,134 @@ export default function DespHome() {
         <p className="empty">Cargando pedidos…</p>
       ) : items.length === 0 ? (
         <p className="empty">No hay pedidos en esta bandeja.</p>
+      ) : grupos.length === 0 ? (
+        <p className="empty">No hay pedidos en la zona seleccionada.</p>
       ) : (
-        <div className="desp-lista">
-          {items.map((p) => (
-            <article
-              key={p.id}
-              className={`desp-card ${p.es_viernes ? 'is-viernes' : ''} ${p.fase}`}
-            >
-              <div className="desp-card-top">
-                <div>
-                  <strong className="desp-num">{p.numero}</strong>
-                  <span className="muted ops-small">{p.cliente_nombre || 'Cliente'}</span>
-                </div>
-                <div className="desp-tags">
-                  {p.es_viernes && <span className="tag tag-aprobado">Viernes</span>}
-                  {p.fase === 'en_camino' && <span className="tag tag-transito">En camino</span>}
-                  {p.fase === 'entregado' && <span className="tag">Entregado</span>}
-                </div>
-              </div>
+        grupos.map(([zona, pedidos]) => (
+          <section className="desp-grupo" key={zona}>
+            <div className="desp-grupo-head">
+              <h2>
+                <span className="desp-grupo-dot" /> {zona}
+              </h2>
+              <span className="tag">
+                {pedidos.length} pedido{pedidos.length === 1 ? '' : 's'}
+              </span>
+            </div>
 
-              <div className="desp-meta">
-                <span>Validado: {formatFecha(p.validado_en)}</span>
-                {p.despachador_nombre && <span>Despacha: {p.despachador_nombre}</span>}
-                {p.vendedor_nombre && <span>Vendedor: {p.vendedor_nombre}</span>}
-              </div>
-
-              {(p.recibido_en || p.entregado_en) && (
-                <div className="desp-tiempos">
-                  <div>
-                    <span>Espera</span>
-                    <strong>{dur(p.espera_segundos)}</strong>
-                  </div>
-                  <div>
-                    <span>Entrega</span>
-                    <strong>{dur(p.entrega_segundos)}</strong>
-                  </div>
-                  <div>
-                    <span>Total</span>
-                    <strong>{dur(p.total_segundos)}</strong>
-                  </div>
-                </div>
-              )}
-
-              <div className="desp-actions">
-                <button
-                  type="button"
-                  className={`btn btn-sm ${p.es_viernes ? 'btn-primary' : 'btn-ghost'}`}
-                  disabled={accion === p.id}
-                  onClick={() => toggleViernes(p.id, p.es_viernes)}
-                  title="Transporte del viernes"
+            <div className="desp-lista">
+              {pedidos.map((p) => (
+                <article
+                  key={p.id}
+                  className={`desp-card ${p.es_viernes ? 'is-viernes' : ''} ${p.fase}`}
                 >
-                  {p.es_viernes ? 'Viernes ✓' : 'Viernes'}
-                </button>
+                  <div className="desp-card-top">
+                    <div>
+                      <strong className="desp-num">{p.numero}</strong>
+                      <span className="muted ops-small">{p.cliente_nombre || 'Cliente'}</span>
+                    </div>
+                    <div className="desp-tags">
+                      {p.es_viernes && <span className="tag tag-aprobado">Transporte</span>}
+                      {p.fase === 'en_camino' && <span className="tag tag-transito">En camino</span>}
+                      {p.fase === 'entregado' && <span className="tag">Entregado</span>}
+                    </div>
+                  </div>
 
-                {p.fase === 'por_recibir' && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    disabled={accion === p.id}
-                    onClick={() => recibir(p.id, esViernesHoy)}
-                  >
-                    {accion === p.id ? 'Recibiendo…' : 'Recibir pedido'}
-                  </button>
-                )}
+                  {p.cliente_direccion && (
+                    <p className="desp-direccion">
+                      <span aria-hidden>📍</span> {p.cliente_direccion}
+                    </p>
+                  )}
 
-                {p.fase === 'en_camino' && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    disabled={accion === p.id}
-                    onClick={() => entregar(p.id)}
-                  >
-                    {accion === p.id ? 'Guardando…' : 'Marcar entregado'}
-                  </button>
-                )}
+                  <div className="desp-meta">
+                    <span>Validado: {formatFecha(p.validado_en)}</span>
+                    {p.despachador_nombre && <span>Despacha: {p.despachador_nombre}</span>}
+                    {p.vendedor_nombre && <span>Vendedor: {p.vendedor_nombre}</span>}
+                  </div>
 
-                {p.fase === 'entregado' && p.despachador_nombre && (
-                  <span className="muted ops-small">Entregado por {p.despachador_nombre}</span>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+                  <div className="desp-zona-row">
+                    <label className="desp-zona-label">
+                      <span>Zona</span>
+                      <select
+                        className="input select"
+                        value={p.zona || ''}
+                        disabled={accion === p.id}
+                        onChange={(e) => asignarZona(p.id, e.target.value)}
+                      >
+                        <option value="">Sin zona</option>
+                        {opcionesZona.map((z) => (
+                          <option key={z} value={z}>
+                            {z}
+                          </option>
+                        ))}
+                        {p.zona && !opcionesZona.includes(p.zona) && (
+                          <option value={p.zona}>{p.zona}</option>
+                        )}
+                      </select>
+                    </label>
+                  </div>
+
+                  {(p.recibido_en || p.entregado_en) && (
+                    <div className="desp-tiempos">
+                      <div>
+                        <span>Espera</span>
+                        <strong>{dur(p.espera_segundos)}</strong>
+                      </div>
+                      <div>
+                        <span>Entrega</span>
+                        <strong>{dur(p.entrega_segundos)}</strong>
+                      </div>
+                      <div>
+                        <span>Total</span>
+                        <strong>{dur(p.total_segundos)}</strong>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="desp-actions">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${p.es_viernes ? 'btn-primary' : 'btn-ghost'}`}
+                      disabled={accion === p.id}
+                      onClick={() => toggleTransporte(p.id, p.es_viernes)}
+                      title="Marcar como transporte"
+                    >
+                      {p.es_viernes ? 'Transporte ✓' : 'Transporte'}
+                    </button>
+
+                    {p.fase === 'por_recibir' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        disabled={accion === p.id}
+                        onClick={() => recibir(p.id, esViernesHoy)}
+                      >
+                        {accion === p.id ? 'Recibiendo…' : 'Recibir pedido'}
+                      </button>
+                    )}
+
+                    {p.fase === 'en_camino' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        disabled={accion === p.id}
+                        onClick={() => entregar(p.id)}
+                      >
+                        {accion === p.id ? 'Guardando…' : 'Marcar entregado'}
+                      </button>
+                    )}
+
+                    {p.fase === 'entregado' && p.despachador_nombre && (
+                      <span className="muted ops-small">
+                        Entregado por {p.despachador_nombre}
+                      </span>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))
       )}
     </div>
   );
 }
-

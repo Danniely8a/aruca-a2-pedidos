@@ -210,6 +210,10 @@ export async function ensureAppSchema() {
   await pool.query(
     'create index if not exists app_despachos_viernes_idx on app_despachos (es_viernes) where es_viernes'
   );
+  // Zona de entrega asignada manualmente a cada pedido (para agrupar por zona).
+  await pool.query(
+    'alter table app_despachos add column if not exists zona text'
+  ).catch(() => {});
 
   // Índices de lectura para las tablas del A2 (existen con datos reales).
   // Sin ellos el catálogo y el detalle de pedidos hacen recorridos completos.

@@ -26,6 +26,9 @@ function mapPedido(r) {
     fecha: r.fecha,
     estado_a2: r.estado_a2 != null ? Number(r.estado_a2) : null,
     cliente_nombre: r.cliente_nombre || '',
+    cliente_direccion: r.cliente_direccion || '',
+    cliente_zona_a2: r.cliente_zona_a2 || '',
+    zona: r.zona || '',
     vendedor_nombre: r.vendedor_nombre || '',
     validado_en: r.validado_en || null,
     despacho_id: r.despacho_id ? Number(r.despacho_id) : null,
@@ -50,6 +53,9 @@ const SQL = `
          t.trn_fechaemision as fecha,
          t.trn_status as estado_a2,
          c.cli_descripcion as cliente_nombre,
+         c.cli_direccion1 as cliente_direccion,
+         c.cli_zona as cliente_zona_a2,
+         d.zona,
          coalesce(v.vnd_descripcion, t.trn_vendedorasignado) as vendedor_nombre,
          o.validado_en,
          d.id as despacho_id,
@@ -199,6 +205,34 @@ async function entregarPedido(orderId, actor, { nota } = {}) {
   }
 }
 
+// Asigna la zona de entrega a un pedido (para agrupar/organizar).
+async function asignarZona(orderId, zona) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const despachoId = await asegurarDespacho(client, orderId);
+    await client.query(
+      `update app_despachos set zona = $2, actualizado_en = now() where id = $1`,
+      [despachoId, texto(zona) || null]
+    );
+    await client.query('commit');
+    return getOne(orderId);
+  } catch (e) {
+    try { await client.query('rollback'); } catch {}
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// Zonas existentes (para sugerencias en el selector).
+async function listZonas() {
+  const { rows } = await q(
+    `select distinct zona from app_despachos where zona is not null and zona <> '' order by zona`
+  );
+  return rows.map((r) => r.zona);
+}
+
 // Marca/desmarca un pedido como "transporte del viernes".
 async function marcarViernes(orderId, esViernes) {
   const client = await pool.connect();
@@ -253,5 +287,7 @@ export const despachoStore = {
   recibirPedido,
   entregarPedido,
   marcarViernes,
+  asignarZona,
+  listZonas,
   reporteDespacho
 };

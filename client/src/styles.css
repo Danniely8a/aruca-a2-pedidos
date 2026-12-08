@@ -5432,3 +5432,61 @@ p {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* Dirección y zona en despacho */
+.desp-direccion {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--texto);
+  line-height: 1.35;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.desp-zona-row {
+  margin-top: 10px;
+}
+.desp-zona-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desp-zona-label > span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.desp-zona-label .select {
+  flex: 1;
+  min-width: 0;
+}
+/* Grupos por zona */
+.desp-grupo {
+  margin-bottom: 22px;
+}
+.desp-grupo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--borde);
+}
+.desp-grupo-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+.desp-grupo-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--azul);
+  display: inline-block;
+}
