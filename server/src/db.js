@@ -215,6 +215,15 @@ export async function ensureAppSchema() {
     'alter table app_despachos add column if not exists zona text'
   ).catch(() => {});
 
+  // Configuración editable del calendario de despacho (zona por día).
+  await pool.query(`
+    create table if not exists app_despacho_config (
+      clave          text primary key,
+      valor          jsonb not null,
+      actualizado_en timestamptz not null default now()
+    )
+  `);
+
   // Índices de lectura para las tablas del A2 (existen con datos reales).
   // Sin ellos el catálogo y el detalle de pedidos hacen recorridos completos.
   const indicesA2 = [

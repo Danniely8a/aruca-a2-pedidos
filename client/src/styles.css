@@ -5564,3 +5564,48 @@ p {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+.desp-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.desp-cal-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.desp-cal-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.desp-dia.is-activo {
+  border-color: var(--azul);
+  background: #eef3fc;
+}
+.desp-calendario-edit {
+  grid-template-columns: repeat(5, 1fr);
+}
+.desp-dia-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 8px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fff;
+}
+.desp-dia-edit .input {
+  padding: 6px 8px;
+  font-size: 0.82rem;
+}
+@media (max-width: 720px) {
+  .desp-calendario-edit {
+    grid-template-columns: 1fr 1fr;
+  }
+}

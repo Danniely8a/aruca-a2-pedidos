@@ -96,6 +96,24 @@ router.get(
   })
 );
 
+router.get(
+  '/calendario',
+  requireDespacho,
+  asyncHandler(async (_req, res) => {
+    const calendario = await despachoStore.getCalendario();
+    res.json({ calendario });
+  })
+);
+
+router.put(
+  '/calendario',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const calendario = await despachoStore.setCalendario(req.body?.calendario);
+    res.json({ calendario });
+  })
+);
+
 router.post(
   '/pedidos/:id/zona',
   requireDespacho,
