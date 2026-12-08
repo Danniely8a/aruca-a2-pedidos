@@ -98,6 +98,10 @@ export default function OpsLogin() {
             Si no tienes acceso, solicita tus credenciales al jefe de almacén.
           </p>
 
+          <a className="btn btn-ghost btn-block login-despacho-btn" href="/despacho/login">
+            Ir a Despacho (entregas)
+          </a>
+
           <a className="link login-alt" href="/login">
             Acceso para vendedores
           </a>

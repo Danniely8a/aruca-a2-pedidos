@@ -5668,3 +5668,10 @@ p {
     border-bottom: 2px solid #333 !important;
   }
 }
+
+/* Botón de acceso a Despacho desde los logins de A2 */
+.login-despacho-btn {
+  margin-top: 12px;
+  text-align: center;
+  justify-content: center;
+}

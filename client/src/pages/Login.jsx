@@ -107,6 +107,10 @@ export default function Login() {
             ¿Eres del personal de almacén? Entrar aquí
           </a>
 
+          <a className="btn btn-ghost btn-block login-despacho-btn" href="/despacho/login">
+            Ir a Despacho (entregas)
+          </a>
+
           {demo && (
             <div className="demo-box">
               <strong>Modo demostración (sin base de datos)</strong>
