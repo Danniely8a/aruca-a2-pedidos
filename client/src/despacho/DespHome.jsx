@@ -25,6 +25,8 @@ const dur = (seg) => {
   return `${h}h ${m % 60}m`;
 };
 
+const money = (n, c = '$') => `${c}${Number(n || 0).toFixed(2)}`;
+
 const TABS = [
   { id: 'por_recibir', label: 'Por recibir' },
   { id: 'en_camino', label: 'En camino' },
@@ -41,32 +43,39 @@ export default function DespHome() {
   const [zonas, setZonas] = useState([]);
   const [calendario, setCalendario] = useState([]);
   const [zonaFiltro, setZonaFiltro] = useState('');
+  const [busqueda, setBusqueda] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [accion, setAccion] = useState(null);
-  // Edición del calendario (mover zona a otro día).
+
+  // Edición del calendario.
   const [editando, setEditando] = useState(false);
   const [borrador, setBorrador] = useState([]);
   const [guardandoCal, setGuardandoCal] = useState(false);
   const [filtroInicializado, setFiltroInicializado] = useState(false);
 
-  const cargarCalendario = useCallback(
-    () =>
-      despApi('/api/despacho/calendario')
-        .then((d) => {
-          const cal = d.calendario || [];
-          setCalendario(cal);
-          // Al abrir: filtrar por la zona del día de hoy.
-          if (!filtroInicializado) {
-            const hoyDia = diaHoy();
-            const delDia = cal.find((c) => Number(c.dia) === hoyDia);
-            if (delDia?.zona) setZonaFiltro(delDia.zona);
-            setFiltroInicializado(true);
-          }
-        })
-        .catch(() => {}),
-    [filtroInicializado]
-  );
+  // Detalle / entrega.
+  const [detalle, setDetalle] = useState(null); // { despacho, pedido, empresa, currency }
+  const [detalleCargando, setDetalleCargando] = useState(false);
+  const [entregaModal, setEntregaModal] = useState(null); // pedido
+  const [receptor, setReceptor] = useState('');
+  const [notaEntrega, setNotaEntrega] = useState('');
+  const [entregando, setEntregando] = useState(false);
+
+  const cargarCalendario = useCallback(() => {
+    return despApi('/api/despacho/calendario')
+      .then((d) => {
+        const cal = d.calendario || [];
+        setCalendario(cal);
+        if (!filtroInicializado) {
+          const hoyDia = diaHoy();
+          const delDia = cal.find((c) => Number(c.dia) === hoyDia);
+          if (delDia?.zona) setZonaFiltro(delDia.zona);
+          setFiltroInicializado(true);
+        }
+      })
+      .catch(() => {});
+  }, [filtroInicializado]);
 
   const cargar = useCallback(() => {
     setLoading(true);
@@ -92,7 +101,6 @@ export default function DespHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Nombre del día que corresponde a una zona según el calendario.
   const diaDeZona = (zona) => {
     const z = String(zona || '').toLowerCase().trim();
     const match = calendario.find((c) => String(c.zona || '').toLowerCase() === z);
@@ -138,8 +146,6 @@ export default function DespHome() {
       (pid) => despPost(`/api/despacho/pedidos/${pid}/recibir`, { es_viernes: esViernes }),
       id
     );
-  const entregar = (id) =>
-    cambiar((pid) => despPost(`/api/despacho/pedidos/${pid}/entregar`, {}), id);
   const toggleTransporte = (id, actual) =>
     cambiar(
       (pid) => despPost(`/api/despacho/pedidos/${pid}/viernes`, { es_viernes: !actual }),
@@ -148,13 +154,43 @@ export default function DespHome() {
   const asignarZona = (id, zona) =>
     cambiar((pid) => despPost(`/api/despacho/pedidos/${pid}/zona`, { zona }), id);
 
+  const abrirDetalle = (id) => {
+    setDetalle(null);
+    setDetalleCargando(true);
+    despApi(`/api/despacho/pedidos/${id}/detalle`)
+      .then((d) => setDetalle(d))
+      .catch((e) => setError(e.message))
+      .finally(() => setDetalleCargando(false));
+  };
+
+  const abrirEntrega = (p) => {
+    setEntregaModal(p);
+    setReceptor('');
+    setNotaEntrega(p.nota || '');
+  };
+
+  const confirmarEntrega = async () => {
+    if (!entregaModal) return;
+    setEntregando(true);
+    setError('');
+    try {
+      await despPost(`/api/despacho/pedidos/${entregaModal.id}/entregar`, {
+        receptor: receptor.trim(),
+        nota: notaEntrega.trim()
+      });
+      setEntregaModal(null);
+      cargar();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setEntregando(false);
+    }
+  };
+
   const hoy = diaHoy();
   const esViernesHoy = new Date().getDay() === 5;
 
-  // Opciones del selector: zonas del calendario + cualquier zona ya
-  // asignada que no esté en la lista (para no perderla).
   const opcionesZona = useMemo(() => {
-    // Zonas fijas disponibles + las del calendario guardado + las ya usadas.
     const set = new Set(ZONAS_DISPONIBLES);
     calendario.forEach((c) => c.zona && set.add(c.zona));
     zonas.forEach((z) => set.add(z));
@@ -164,20 +200,25 @@ export default function DespHome() {
     return [...set];
   }, [calendario, zonas, items]);
 
-  // Agrupación por día de la semana (calendario de transporte).
-  // Los pedidos se ubican en el día que corresponde a su zona.
   const grupos = useMemo(() => {
-    const filtrados = zonaFiltro
-      ? items.filter((p) => (p.zona || SIN_ZONA) === zonaFiltro)
-      : items;
+    const q = busqueda.trim().toLowerCase();
+    const filtrados = items.filter((p) => {
+      if (zonaFiltro && (p.zona || SIN_ZONA) !== zonaFiltro) return false;
+      if (
+        q &&
+        !String(p.numero).toLowerCase().includes(q) &&
+        !String(p.cliente_nombre || '').toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
     const porZona = new Map();
     for (const p of filtrados) {
       const z = p.zona || SIN_ZONA;
       if (!porZona.has(z)) porZona.set(z, []);
       porZona.get(z).push(p);
     }
-    // Orden: días del calendario (lunes→viernes) y al final lo que no tiene
-    // zona asignada.
     const ordenDias = calendario.map((c) => c.zona);
     return [...porZona.entries()].sort(([a], [b]) => {
       if (a === SIN_ZONA) return 1;
@@ -189,11 +230,13 @@ export default function DespHome() {
       if (ib === -1) return -1;
       return ia - ib;
     });
-  }, [items, zonaFiltro, calendario]);
+  }, [items, zonaFiltro, busqueda, calendario]);
+
+  const imprimirHojaRuta = () => window.print();
 
   return (
     <div className="page">
-      <div className="page-head">
+      <div className="page-head no-print">
         <div>
           <h1>Entregas</h1>
           <p className="muted">
@@ -201,13 +244,22 @@ export default function DespHome() {
           </p>
         </div>
         <div className="page-actions">
+          <button className="btn btn-ghost" onClick={imprimirHojaRuta}>
+            Imprimir hoja de ruta
+          </button>
           <button className="btn btn-ghost" onClick={cargar} disabled={loading}>
             {loading ? 'Actualizando…' : 'Actualizar'}
           </button>
         </div>
       </div>
 
-      <div className="cards dashboard-stats">
+      {/* Encabezado solo para impresión */}
+      <div className="print-only desp-print-head">
+        <h1>Hoja de ruta · Despacho</h1>
+        <p>{new Date().toLocaleDateString('es-VE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</p>
+      </div>
+
+      <div className="cards dashboard-stats no-print">
         <div className="card stat stat-card">
           <span className="stat-icon stat-icon-amber">PR</span>
           <div>
@@ -231,7 +283,65 @@ export default function DespHome() {
         </div>
       </div>
 
-      <div className="toolbar ops-toolbar">
+      {/* Calendario semanal */}
+      <div className="desp-cal-head no-print">
+        <span className="desp-cal-title">Calendario de transporte</span>
+        {!editando ? (
+          <button type="button" className="link" onClick={abrirEdicion}>
+            Editar días
+          </button>
+        ) : (
+          <div className="desp-cal-edit-actions">
+            <button type="button" className="link" onClick={() => setEditando(false)} disabled={guardandoCal}>
+              Cancelar
+            </button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={guardarCalendario} disabled={guardandoCal}>
+              {guardandoCal ? 'Guardando…' : 'Guardar'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {editando ? (
+        <div className="desp-calendario desp-calendario-edit no-print">
+          {borrador.map((c, idx) => (
+            <div className="desp-dia desp-dia-edit" key={c.dia}>
+              <span className="desp-dia-nombre">{c.nombre}</span>
+              <input
+                className="input"
+                value={c.zona}
+                onChange={(e) =>
+                  setBorrador((b) => b.map((x, i) => (i === idx ? { ...x, zona: e.target.value } : x)))
+                }
+                placeholder="Zona"
+                aria-label={`Zona del ${c.nombre}`}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="desp-calendario no-print">
+          {calendario.map((c) => {
+            const activo = Number(c.dia) === hoy;
+            const n = items.filter((p) => p.zona === c.zona).length;
+            return (
+              <button
+                key={c.dia}
+                type="button"
+                className={`desp-dia ${activo ? 'is-hoy' : ''} ${zonaFiltro === c.zona ? 'is-activo' : ''}`}
+                onClick={() => setZonaFiltro(zonaFiltro === c.zona ? '' : c.zona)}
+                title={`Ver pedidos de ${c.zona}`}
+              >
+                <span className="desp-dia-nombre">{c.nombre}</span>
+                <span className="desp-dia-zona">{c.zona}</span>
+                {n > 0 && <span className="desp-dia-count">{n}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="toolbar ops-toolbar no-print">
         <div className="chips chips-scroll ops-chips">
           {TABS.map((t) => (
             <button
@@ -245,11 +355,13 @@ export default function DespHome() {
             </button>
           ))}
         </div>
-        <select
-          className="input select"
-          value={zonaFiltro}
-          onChange={(e) => setZonaFiltro(e.target.value)}
-        >
+        <input
+          className="input search"
+          placeholder="Buscar Nº o cliente…"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+        <select className="input select" value={zonaFiltro} onChange={(e) => setZonaFiltro(e.target.value)}>
           <option value="">Todas las zonas</option>
           {opcionesZona.map((z) => (
             <option key={z} value={z}>
@@ -260,95 +372,21 @@ export default function DespHome() {
         </select>
       </div>
 
-      {/* Calendario semanal: qué zona va cada día */}
-      <div className="desp-cal-head">
-        <span className="desp-cal-title">Calendario de transporte</span>
-        {!editando ? (
-          <button type="button" className="link" onClick={abrirEdicion}>
-            Editar días
-          </button>
-        ) : (
-          <div className="desp-cal-edit-actions">
-            <button
-              type="button"
-              className="link"
-              onClick={() => setEditando(false)}
-              disabled={guardandoCal}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={guardarCalendario}
-              disabled={guardandoCal}
-            >
-              {guardandoCal ? 'Guardando…' : 'Guardar'}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {editando ? (
-        <div className="desp-calendario desp-calendario-edit">
-          {borrador.map((c, idx) => (
-            <div className="desp-dia desp-dia-edit" key={c.dia}>
-              <span className="desp-dia-nombre">{c.nombre}</span>
-              <input
-                className="input"
-                value={c.zona}
-                onChange={(e) =>
-                  setBorrador((b) =>
-                    b.map((x, i) => (i === idx ? { ...x, zona: e.target.value } : x))
-                  )
-                }
-                placeholder="Zona"
-                aria-label={`Zona del ${c.nombre}`}
-              />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="desp-calendario">
-          {calendario.map((c) => {
-            const activo = Number(c.dia) === hoy;
-            const n = items.filter((p) => p.zona === c.zona).length;
-            return (
-              <button
-                key={c.dia}
-                type="button"
-                className={`desp-dia ${activo ? 'is-hoy' : ''} ${
-                  zonaFiltro === c.zona ? 'is-activo' : ''
-                }`}
-                onClick={() => setZonaFiltro(zonaFiltro === c.zona ? '' : c.zona)}
-                title={`Ver pedidos de ${c.zona}`}
-              >
-                <span className="desp-dia-nombre">{c.nombre}</span>
-                <span className="desp-dia-zona">{c.zona}</span>
-                {n > 0 && <span className="desp-dia-count">{n}</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error no-print">{error}</div>}
 
       {loading && items.length === 0 ? (
         <p className="empty">Cargando pedidos…</p>
       ) : items.length === 0 ? (
         <p className="empty">No hay pedidos en esta bandeja.</p>
       ) : grupos.length === 0 ? (
-        <p className="empty">No hay pedidos en la zona seleccionada.</p>
+        <p className="empty">No hay pedidos con ese filtro.</p>
       ) : (
         grupos.map(([zona, pedidos]) => (
           <section className="desp-grupo" key={zona}>
             <div className="desp-grupo-head">
               <h2>
                 <span className="desp-grupo-dot" /> {zona}
-                {diaDeZona(zona) && (
-                  <span className="desp-grupo-dia">{diaDeZona(zona)}</span>
-                )}
+                {diaDeZona(zona) && <span className="desp-grupo-dia">{diaDeZona(zona)}</span>}
               </h2>
               <span className="tag">
                 {pedidos.length} pedido{pedidos.length === 1 ? '' : 's'}
@@ -357,16 +395,13 @@ export default function DespHome() {
 
             <div className="desp-lista">
               {pedidos.map((p) => (
-                <article
-                  key={p.id}
-                  className={`desp-card ${p.es_viernes ? 'is-viernes' : ''} ${p.fase}`}
-                >
+                <article key={p.id} className={`desp-card ${p.es_viernes ? 'is-viernes' : ''} ${p.fase}`}>
                   <div className="desp-card-top">
-                    <div>
-                      <strong className="desp-num">{p.numero}</strong>
+                    <button type="button" className="desp-ver" onClick={() => abrirDetalle(p.id)}>
+                      <strong className="desp-num">{p.numero} ▸</strong>
                       <span className="muted ops-small">{p.cliente_nombre || 'Cliente'}</span>
-                    </div>
-                    <div className="desp-tags">
+                    </button>
+                    <div className="desp-tags no-print">
                       {p.es_viernes && <span className="tag tag-aprobado">Transporte</span>}
                       {p.fase === 'en_camino' && <span className="tag tag-transito">En camino</span>}
                       {p.fase === 'entregado' && <span className="tag">Entregado</span>}
@@ -385,7 +420,7 @@ export default function DespHome() {
                     {p.vendedor_nombre && <span>Vendedor: {p.vendedor_nombre}</span>}
                   </div>
 
-                  <div className="desp-zona-row">
+                  <div className="desp-zona-row no-print">
                     <label className="desp-zona-label">
                       <span>Zona</span>
                       <select
@@ -400,9 +435,7 @@ export default function DespHome() {
                             {z}
                           </option>
                         ))}
-                        {p.zona && !opcionesZona.includes(p.zona) && (
-                          <option value={p.zona}>{p.zona}</option>
-                        )}
+                        {p.zona && !opcionesZona.includes(p.zona) && <option value={p.zona}>{p.zona}</option>}
                       </select>
                     </label>
                   </div>
@@ -424,7 +457,7 @@ export default function DespHome() {
                     </div>
                   )}
 
-                  <div className="desp-actions">
+                  <div className="desp-actions no-print">
                     <button
                       type="button"
                       className={`btn btn-sm ${p.es_viernes ? 'btn-primary' : 'btn-ghost'}`}
@@ -447,20 +480,17 @@ export default function DespHome() {
                     )}
 
                     {p.fase === 'en_camino' && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary"
-                        disabled={accion === p.id}
-                        onClick={() => entregar(p.id)}
-                      >
-                        {accion === p.id ? 'Guardando…' : 'Marcar entregado'}
+                      <button type="button" className="btn btn-sm btn-primary" onClick={() => abrirEntrega(p)}>
+                        Marcar entregado
                       </button>
                     )}
 
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => abrirDetalle(p.id)}>
+                      Ver detalle
+                    </button>
+
                     {p.fase === 'entregado' && p.despachador_nombre && (
-                      <span className="muted ops-small">
-                        Entregado por {p.despachador_nombre}
-                      </span>
+                      <span className="muted ops-small">Entregado por {p.despachador_nombre}</span>
                     )}
                   </div>
                 </article>
@@ -469,6 +499,143 @@ export default function DespHome() {
           </section>
         ))
       )}
+
+      {/* Modal de detalle del pedido */}
+      {detalleCargando && <p className="empty no-print">Cargando detalle…</p>}
+      {detalle && (
+        <DetalleModal data={detalle} onClose={() => setDetalle(null)} />
+      )}
+
+      {/* Modal de entrega (confirmación + receptor/nota) */}
+      {entregaModal && (
+        <div className="ops-modal-backdrop" onClick={() => setEntregaModal(null)}>
+          <div className="ops-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="ops-modal-head">
+              <div>
+                <h3>Confirmar entrega</h3>
+                <p className="muted ops-small">Pedido {entregaModal.numero}</p>
+              </div>
+              <button type="button" className="icon-btn" onClick={() => setEntregaModal(null)} aria-label="Cerrar">
+                ✕
+              </button>
+            </div>
+            <div className="ops-modal-body">
+              <label className="field">
+                <span>¿Quién recibe? (opcional)</span>
+                <input
+                  className="input"
+                  value={receptor}
+                  onChange={(e) => setReceptor(e.target.value)}
+                  placeholder="Nombre de quien recibe"
+                />
+              </label>
+              <label className="field">
+                <span>Observación de entrega (opcional)</span>
+                <input
+                  className="input"
+                  value={notaEntrega}
+                  onChange={(e) => setNotaEntrega(e.target.value)}
+                  placeholder="Ej. entregado en portón, sin novedad…"
+                />
+              </label>
+              <p className="muted ops-small">
+                Al confirmar, el pedido queda marcado como entregado con la hora actual.
+              </p>
+            </div>
+            <div className="ops-modal-foot">
+              <button type="button" className="btn btn-ghost" onClick={() => setEntregaModal(null)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn-primary" onClick={confirmarEntrega} disabled={entregando}>
+                {entregando ? 'Guardando…' : 'Confirmar entrega'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Modal con el detalle completo del pedido (para el chofer).
+function DetalleModal({ data, onClose }) {
+  const { despacho, pedido, empresa, currency } = data;
+  const detalles = pedido?.detalles || [];
+  const total = pedido?.total != null ? Number(pedido.total) : null;
+  return (
+    <div className="ops-modal-backdrop" onClick={onClose}>
+      <div className="ops-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div className="ops-modal-head">
+          <div>
+            <h3>Pedido {despacho?.numero}</h3>
+            <p className="muted ops-small">
+              {despacho?.cliente_nombre}
+              {despacho?.zona ? ` · ${despacho.zona}` : ''}
+            </p>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+            ✕
+          </button>
+        </div>
+        <div className="ops-modal-body">
+          {despacho?.cliente_direccion && (
+            <p className="desp-direccion">
+              <span aria-hidden>📍</span> {despacho.cliente_direccion}
+            </p>
+          )}
+          {despacho?.receptor && (
+            <p className="ops-small">Recibió: <strong>{despacho.receptor}</strong></p>
+          )}
+          {despacho?.nota_entrega && (
+            <p className="ops-small">Observación: {despacho.nota_entrega}</p>
+          )}
+
+          {detalles.length === 0 ? (
+            <p className="empty">No se pudieron cargar los productos del pedido.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table ops-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Producto</th>
+                    <th scope="col" className="right">Cant.</th>
+                    <th scope="col" className="right">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detalles.map((d, i) => (
+                    <tr key={d.id ?? d.linea ?? i}>
+                      <td className="ops-rx-tabnum">{d.producto?.codigo || d.codigo}</td>
+                      <td>{d.producto?.descripcion || d.descripcion}</td>
+                      <td className="right ops-rx-tabnum">{Number(d.cantidad)}</td>
+                      <td className="right ops-rx-tabnum">{money(d.subtotal, currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                {total != null && (
+                  <tfoot>
+                    <tr>
+                      <td colSpan={3} scope="row">
+                        <strong>Total</strong>
+                      </td>
+                      <td className="right ops-rx-tabnum">
+                        <strong>{money(total, currency)}</strong>
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          )}
+          {empresa?.nombre && <p className="muted ops-small">{empresa.nombre}</p>}
+        </div>
+        <div className="ops-modal-foot">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cerrar
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

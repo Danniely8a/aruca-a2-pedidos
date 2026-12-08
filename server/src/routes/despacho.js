@@ -69,9 +69,31 @@ router.post(
   requireDespacho,
   asyncHandler(async (req, res) => {
     const pedido = await despachoStore.entregarPedido(req.params.id, req.operario, {
-      nota: req.body?.nota || ''
+      nota: req.body?.nota || '',
+      receptor: req.body?.receptor || ''
     });
     res.json({ pedido });
+  })
+);
+
+// Detalle completo del pedido (para el chofer).
+router.get(
+  '/pedidos/:id/detalle',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const data = await despachoStore.getDetalle(req.params.id);
+    if (!data) throw new ApiError(404, 'Pedido no encontrado en despacho');
+    res.json(data);
+  })
+);
+
+// Hoja de ruta del día agrupada por zona.
+router.get(
+  '/hoja-ruta',
+  requireDespacho,
+  asyncHandler(async (_req, res) => {
+    const grupos = await despachoStore.hojaRuta();
+    res.json({ grupos });
   })
 );
 
@@ -127,11 +149,12 @@ router.get(
   '/reporte',
   requireDespacho,
   asyncHandler(async (req, res) => {
-    const items = await despachoStore.reporteDespacho({
+    const data = await despachoStore.reporteDespacho({
       desde: req.query.desde || null,
-      hasta: req.query.hasta || null
+      hasta: req.query.hasta || null,
+      zona: req.query.zona || null
     });
-    res.json({ items });
+    res.json(data);
   })
 );
 

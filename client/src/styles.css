@@ -5609,3 +5609,62 @@ p {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Botón ver detalle (título del pedido) */
+.desp-ver {
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.desp-ver:hover .desp-num {
+  color: var(--azul);
+  text-decoration: underline;
+}
+.print-only {
+  display: none;
+}
+/* Impresión: hoja de ruta limpia */
+@media print {
+  .no-print,
+  .sidebar,
+  .topbar,
+  .mobile-nav,
+  .site-footer,
+  .backdrop {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .main,
+  .content {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .page {
+    padding: 0 !important;
+  }
+  .desp-card {
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .desp-print-head h1 {
+    margin: 0 0 2px;
+    font-size: 1.3rem;
+  }
+  .desp-print-head p {
+    margin: 0 0 12px;
+    color: #444;
+    text-transform: capitalize;
+  }
+  .desp-grupo-head {
+    border-bottom: 2px solid #333 !important;
+  }
+}

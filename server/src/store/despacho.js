@@ -1,5 +1,7 @@
 import { pool } from '../db.js';
 import { opsStore } from './operations.js';
+import { store } from './index.js';
+import { config } from '../config.js';
 
 const q = (text, params) => pool.query(text, params);
 
@@ -38,6 +40,8 @@ function mapPedido(r) {
     entregado_en: entregado,
     es_viernes: r.es_viernes === true,
     nota: r.nota || '',
+    receptor: r.receptor || '',
+    nota_entrega: r.nota_entrega || '',
     // Trazabilidad (segundos)
     espera_segundos: segundos(r.validado_en, recibido),
     entrega_segundos: segundos(recibido, entregado),
@@ -64,7 +68,9 @@ const SQL = `
          d.recibido_en,
          d.entregado_en,
          d.es_viernes,
-         d.nota
+         d.nota,
+         d.receptor,
+         d.nota_entrega
     from app_operaciones_pedidos o
     join arc_transacciones t on t.trn_id_auto = o.trn_id_auto
     left join arc_clientes c on c.cli_codigo = t.trn_responsable
@@ -160,7 +166,7 @@ async function recibirPedido(orderId, actor, { esViernes } = {}) {
 }
 
 // El despachador entrega el pedido.
-async function entregarPedido(orderId, actor, { nota } = {}) {
+async function entregarPedido(orderId, actor, { nota, receptor } = {}) {
   const client = await pool.connect();
   try {
     await client.query('begin');
@@ -180,12 +186,12 @@ async function entregarPedido(orderId, actor, { nota } = {}) {
       `update app_despachos
           set entregado_en = now(),
               despachador_id = coalesce(despachador_id, $2),
-              nota = coalesce($3, nota),
+              nota_entrega = coalesce($3, nota_entrega),
+              receptor = coalesce($4, receptor),
               actualizado_en = now()
         where id = $1`,
-      [d.id, actor.id, texto(nota) || null]
+      [d.id, actor.id, texto(nota) || null, texto(receptor) || null]
     );
-    client.release && client.release;
     // Reflejar la entrega en el pedido de operaciones (entregado_por/en).
     await client.query(
       `update app_operaciones_pedidos
@@ -296,13 +302,15 @@ async function marcarViernes(orderId, esViernes) {
 }
 
 // Reporte de tiempos por despachador y resumen.
-async function reporteDespacho({ desde = null, hasta = null } = {}) {
+async function reporteDespacho({ desde = null, hasta = null, zona = null } = {}) {
   const cond = [];
   const params = [];
   if (desde) { params.push(desde); cond.push(`d.entregado_en >= $${params.length}`); }
   if (hasta) { params.push(hasta); cond.push(`d.entregado_en <= $${params.length}`); }
+  if (zona) { params.push(zona); cond.push(`d.zona = $${params.length}`); }
   const filtro = cond.length ? 'and ' + cond.join(' and ') : '';
 
+  // Por despachador.
   const { rows } = await q(
     `select op.id as despachador_id,
             op.nombre as despachador,
@@ -318,7 +326,57 @@ async function reporteDespacho({ desde = null, hasta = null } = {}) {
       order by entregados desc`,
     params
   );
-  return rows;
+
+  // Por zona.
+  const { rows: porZona } = await q(
+    `select coalesce(d.zona, 'Sin zona') as zona,
+            count(*)::int as entregados,
+            avg(extract(epoch from (d.entregado_en - o.validado_en)))::int as total_prom
+       from app_despachos d
+       join app_operaciones_pedidos o on o.trn_id_auto = d.trn_id_auto
+      where d.entregado_en is not null ${filtro}
+      group by coalesce(d.zona, 'Sin zona')
+      order by entregados desc`,
+    params
+  );
+
+  return { porDespachador: rows, porZona, total: rows.reduce((s, r) => s + r.entregados, 0) };
+}
+
+// Detalle completo del pedido (productos, totales) para el chofer.
+async function getDetalle(orderId) {
+  const base = await getOne(orderId);
+  if (!base) return null;
+  let pedido = null;
+  let empresa = null;
+  try {
+    pedido = await store.getOrder(orderId);
+    empresa = await store.getCompany();
+  } catch {
+    pedido = null;
+  }
+  return {
+    despacho: base,
+    pedido, // { numero, fecha, cliente, detalles, subtotal, impuestos, total, ... }
+    empresa,
+    currency: config.currency
+  };
+}
+
+// Hoja de ruta: pedidos del día (validados) agrupados por zona.
+async function hojaRuta() {
+  const items = await listDespacho({ modo: 'por_recibir' });
+  const enCamino = await listDespacho({ modo: 'en_camino' });
+  const todos = [...items, ...enCamino];
+  const porZona = new Map();
+  for (const p of todos) {
+    const z = p.zona || 'Sin zona';
+    if (!porZona.has(z)) porZona.set(z, []);
+    porZona.get(z).push(p);
+  }
+  return [...porZona.entries()]
+    .sort(([a], [b]) => (a === 'Sin zona' ? 1 : b === 'Sin zona' ? -1 : a.localeCompare(b)))
+    .map(([zona, pedidos]) => ({ zona, pedidos, total: pedidos.length }));
 }
 
 export const despachoStore = {
@@ -333,5 +391,7 @@ export const despachoStore = {
   listZonas,
   getCalendario,
   setCalendario,
+  getDetalle,
+  hojaRuta,
   reporteDespacho
 };
