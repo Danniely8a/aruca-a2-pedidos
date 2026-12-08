@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { despApi, despPost } from './api.js';
 import { useDespAuth } from './DespAuthContext.jsx';
-import { diaHoy } from './zonas.js';
+import { diaHoy, ZONAS_DISPONIBLES } from './zonas.js';
 
 const formatFecha = (v) => {
   if (!v) return '—';
@@ -154,7 +154,9 @@ export default function DespHome() {
   // Opciones del selector: zonas del calendario + cualquier zona ya
   // asignada que no esté en la lista (para no perderla).
   const opcionesZona = useMemo(() => {
-    const set = new Set(calendario.map((c) => c.zona).filter(Boolean));
+    // Zonas fijas disponibles + las del calendario guardado + las ya usadas.
+    const set = new Set(ZONAS_DISPONIBLES);
+    calendario.forEach((c) => c.zona && set.add(c.zona));
     zonas.forEach((z) => set.add(z));
     items.forEach((p) => {
       if (p.zona) set.add(p.zona);

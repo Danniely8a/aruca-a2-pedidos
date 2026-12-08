@@ -1,15 +1,7 @@
 // Organización semanal del transporte: cada día se atiende una zona.
 // Lunes Guarenas-Guatire · Martes Oeste · Miércoles Este · Jueves Centro ·
-// Viernes Mariches.
-export const ZONAS = [
-  'Guarenas-Guatire',
-  'Oeste',
-  'Este',
-  'Centro',
-  'Mariches'
-];
-
-export const CALENDARIO = [
+// Viernes Mariches. (El calendario es editable desde la pantalla de Despacho.)
+export const CALENDARIO_DEFAULT = [
   { dia: 1, nombre: 'Lunes', zona: 'Guarenas-Guatire' },
   { dia: 2, nombre: 'Martes', zona: 'Oeste' },
   { dia: 3, nombre: 'Miércoles', zona: 'Este' },
@@ -17,15 +9,17 @@ export const CALENDARIO = [
   { dia: 5, nombre: 'Viernes', zona: 'Mariches' }
 ];
 
-// Devuelve el nombre de día (transporte) que corresponde a una zona.
-export function diaDeZona(zona) {
-  const z = String(zona || '').toLowerCase().trim();
-  if (!z) return null;
-  const match = CALENDARIO.find(
-    (c) => c.zona.toLowerCase() === z || z.includes(c.zona.toLowerCase())
-  );
-  return match ? match.nombre : null;
-}
+// Zonas disponibles para asignar a un pedido aunque aún no tengan un día fijo
+// en el calendario. Se suman siempre al selector de zona.
+export const ZONAS_DISPONIBLES = [
+  'Guarenas-Guatire',
+  'Oeste',
+  'Este',
+  'Centro',
+  'Mariches',
+  'La Guaira',
+  'Altos Mirandinos'
+];
 
 // Día de hoy (1=lunes … 5=viernes) o null si es fin de semana.
 export function diaHoy() {
