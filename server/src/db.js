@@ -180,6 +180,37 @@ export async function ensureAppSchema() {
     'create index if not exists app_operaciones_items_faltante_idx on app_operaciones_items (operacion_id) where faltante'
   );
 
+  // ===== Módulo de Despacho (entregas) =====
+  // El rol 'despacho' (choferes/despachadores: Leo, Nelson). Se amplía el check
+  // de roles de app_operarios para permitirlo.
+  await pool.query(
+    `alter table app_operarios drop constraint if exists app_operarios_rol_check`
+  ).catch(() => {});
+  await pool.query(
+    `alter table app_operarios add constraint app_operarios_rol_check
+       check (rol in ('jefe','operario','despacho'))`
+  ).catch(() => {});
+
+  await pool.query(`
+    create table if not exists app_despachos (
+      id               bigint primary key,
+      trn_id_auto      bigint not null unique,
+      despachador_id   bigint references app_operarios(id) on delete set null,
+      recibido_en      timestamptz,
+      entregado_en     timestamptz,
+      es_viernes       boolean not null default false,
+      nota             text,
+      creado_en        timestamptz not null default now(),
+      actualizado_en   timestamptz not null default now()
+    )
+  `);
+  await pool.query(
+    'create index if not exists app_despachos_despachador_idx on app_despachos (despachador_id)'
+  );
+  await pool.query(
+    'create index if not exists app_despachos_viernes_idx on app_despachos (es_viernes) where es_viernes'
+  );
+
   // Índices de lectura para las tablas del A2 (existen con datos reales).
   // Sin ellos el catálogo y el detalle de pedidos hacen recorridos completos.
   const indicesA2 = [

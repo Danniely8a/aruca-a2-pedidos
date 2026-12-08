@@ -14,6 +14,7 @@ import reportRoutes from './routes/reports.js';
 import settingsRoutes from './routes/settings.js';
 import operationsRoutes from './routes/operations.js';
 import receivablesRoutes from './routes/receivables.js';
+import despachoRoutes from './routes/despacho.js';
 import { ApiError } from './middleware/errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,6 +46,7 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/operaciones', operationsRoutes);
+app.use('/api/despacho', despachoRoutes);
 app.use('/api', catalogRoutes);
 app.use('/api', orderRoutes);
 app.use('/api', dashboardRoutes);

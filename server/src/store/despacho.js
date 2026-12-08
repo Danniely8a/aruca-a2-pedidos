@@ -1,0 +1,257 @@
+import { pool } from '../db.js';
+import { opsStore } from './operations.js';
+
+const q = (text, params) => pool.query(text, params);
+
+const texto = (v) => (v == null ? '' : String(v).trim());
+
+function error(status, message) {
+  const e = new Error(message);
+  e.status = status;
+  return e;
+}
+
+const segundos = (a, b) => {
+  if (!a || !b) return null;
+  const d = Math.floor((new Date(b).getTime() - new Date(a).getTime()) / 1000);
+  return d >= 0 ? d : 0;
+};
+
+function mapPedido(r) {
+  const recibido = r.recibido_en || null;
+  const entregado = r.entregado_en || null;
+  return {
+    id: Number(r.trn_id_auto),
+    numero: r.numero,
+    fecha: r.fecha,
+    estado_a2: r.estado_a2 != null ? Number(r.estado_a2) : null,
+    cliente_nombre: r.cliente_nombre || '',
+    vendedor_nombre: r.vendedor_nombre || '',
+    validado_en: r.validado_en || null,
+    despacho_id: r.despacho_id ? Number(r.despacho_id) : null,
+    despachador_id: r.despachador_id ? Number(r.despachador_id) : null,
+    despachador_nombre: r.despachador_nombre || null,
+    recibido_en: recibido,
+    entregado_en: entregado,
+    es_viernes: r.es_viernes === true,
+    nota: r.nota || '',
+    // Trazabilidad (segundos)
+    espera_segundos: segundos(r.validado_en, recibido),
+    entrega_segundos: segundos(recibido, entregado),
+    total_segundos: segundos(r.validado_en, entregado),
+    // Fase en despacho
+    fase: entregado ? 'entregado' : recibido ? 'en_camino' : 'por_recibir'
+  };
+}
+
+const SQL = `
+  select t.trn_id_auto,
+         t.trn_documento as numero,
+         t.trn_fechaemision as fecha,
+         t.trn_status as estado_a2,
+         c.cli_descripcion as cliente_nombre,
+         coalesce(v.vnd_descripcion, t.trn_vendedorasignado) as vendedor_nombre,
+         o.validado_en,
+         d.id as despacho_id,
+         d.despachador_id,
+         op.nombre as despachador_nombre,
+         d.recibido_en,
+         d.entregado_en,
+         d.es_viernes,
+         d.nota
+    from app_operaciones_pedidos o
+    join arc_transacciones t on t.trn_id_auto = o.trn_id_auto
+    left join arc_clientes c on c.cli_codigo = t.trn_responsable
+    left join arc_vendedores v on v.vnd_codigo = t.trn_vendedorasignado
+    left join app_despachos d on d.trn_id_auto = t.trn_id_auto
+    left join app_operarios op on op.id = d.despachador_id
+   where o.validado_en is not null`;
+
+// Lista de pedidos en despacho.
+//   modo 'por_recibir' -> validados sin recibir
+//   modo 'en_camino'   -> recibidos sin entregar
+//   modo 'entregados'  -> entregados (historial)
+//   modo 'todos'       -> todos
+async function listDespacho({ modo = 'por_recibir', despachadorId = null } = {}) {
+  const where = [SQL];
+  if (modo === 'por_recibir') {
+    where.push('and d.recibido_en is null');
+  } else if (modo === 'en_camino') {
+    where.push('and d.recibido_en is not null and d.entregado_en is null');
+  } else if (modo === 'entregados') {
+    where.push('and d.entregado_en is not null');
+  }
+  if (despachadorId) {
+    where.push('and (d.despachador_id is null or d.despachador_id = ' + Number(despachadorId) + ')');
+  }
+  const { rows } = await q(
+    `${where.join(' ')}
+     order by case when d.entregado_en is not null then 2 when d.recibido_en is not null then 1 else 0 end,
+              o.validado_en asc
+     limit 500`
+  );
+  return rows.map(mapPedido);
+}
+
+async function getOne(orderId) {
+  const { rows } = await q(`${SQL} and t.trn_id_auto = $1 limit 1`, [orderId]);
+  return rows[0] ? mapPedido(rows[0]) : null;
+}
+
+// Inserta fila de despacho si no existe (id manual: tablas sin secuencia).
+async function asegurarDespacho(client, orderId) {
+  const { rows } = await client.query(
+    'select id from app_despachos where trn_id_auto = $1',
+    [orderId]
+  );
+  if (rows.length) return rows[0].id;
+  const { rows: nuevo } = await client.query(
+    `insert into app_despachos (id, trn_id_auto)
+     values ((select coalesce(max(id),0)+1 from app_despachos), $1)
+     returning id`,
+    [orderId]
+  );
+  return nuevo[0].id;
+}
+
+// El despachador recibe el pedido (queda "en camino").
+async function recibirPedido(orderId, actor, { esViernes } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const { rows } = await client.query(
+      `select o.validado_en, d.recibido_en, d.entregado_en
+         from app_operaciones_pedidos o
+         left join app_despachos d on d.trn_id_auto = o.trn_id_auto
+        where o.trn_id_auto = $1
+        for update of o`,
+      [orderId]
+    );
+    const op = rows[0];
+    if (!op) throw error(404, 'Pedido no encontrado');
+    if (!op.validado_en) throw error(409, 'El pedido aún no está validado por almacén');
+    if (op.entregado_en) throw error(409, 'El pedido ya fue entregado');
+    if (op.recibido_en) throw error(409, 'El pedido ya fue recibido por despacho');
+
+    const despachoId = await asegurarDespacho(client, orderId);
+    await client.query(
+      `update app_despachos
+          set despachador_id = $1,
+              recibido_en = now(),
+              es_viernes = $3,
+              actualizado_en = now()
+        where id = $2`,
+      [actor.id, despachoId, esViernes === true]
+    );
+    await client.query('commit');
+    return getOne(orderId);
+  } catch (e) {
+    try { await client.query('rollback'); } catch {}
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// El despachador entrega el pedido.
+async function entregarPedido(orderId, actor, { nota } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const { rows } = await client.query(
+      `select d.id, d.recibido_en, d.entregado_en
+         from app_despachos d
+        where d.trn_id_auto = $1
+        for update`,
+      [orderId]
+    );
+    const d = rows[0];
+    if (!d) throw error(409, 'Primero debes recibir el pedido');
+    if (!d.recibido_en) throw error(409, 'Primero debes recibir el pedido');
+    if (d.entregado_en) throw error(409, 'El pedido ya fue entregado');
+
+    await client.query(
+      `update app_despachos
+          set entregado_en = now(),
+              despachador_id = coalesce(despachador_id, $2),
+              nota = coalesce($3, nota),
+              actualizado_en = now()
+        where id = $1`,
+      [d.id, actor.id, texto(nota) || null]
+    );
+    client.release && client.release;
+    // Reflejar la entrega en el pedido de operaciones (entregado_por/en).
+    await client.query(
+      `update app_operaciones_pedidos
+          set entregado_en = coalesce(entregado_en, now()),
+              entregado_por = coalesce(entregado_por, $2),
+              actualizado_en = now()
+        where trn_id_auto = $1`,
+      [orderId, actor.id]
+    );
+    await client.query('commit');
+    return getOne(orderId);
+  } catch (e) {
+    try { await client.query('rollback'); } catch {}
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// Marca/desmarca un pedido como "transporte del viernes".
+async function marcarViernes(orderId, esViernes) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const despachoId = await asegurarDespacho(client, orderId);
+    await client.query(
+      `update app_despachos set es_viernes = $2, actualizado_en = now() where id = $1`,
+      [despachoId, esViernes === true]
+    );
+    await client.query('commit');
+    return getOne(orderId);
+  } catch (e) {
+    try { await client.query('rollback'); } catch {}
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// Reporte de tiempos por despachador y resumen.
+async function reporteDespacho({ desde = null, hasta = null } = {}) {
+  const cond = [];
+  const params = [];
+  if (desde) { params.push(desde); cond.push(`d.entregado_en >= $${params.length}`); }
+  if (hasta) { params.push(hasta); cond.push(`d.entregado_en <= $${params.length}`); }
+  const filtro = cond.length ? 'and ' + cond.join(' and ') : '';
+
+  const { rows } = await q(
+    `select op.id as despachador_id,
+            op.nombre as despachador,
+            count(*)::int as entregados,
+            avg(extract(epoch from (d.recibido_en - o.validado_en)))::int as espera_prom,
+            avg(extract(epoch from (d.entregado_en - d.recibido_en)))::int as entrega_prom,
+            avg(extract(epoch from (d.entregado_en - o.validado_en)))::int as total_prom
+       from app_despachos d
+       join app_operaciones_pedidos o on o.trn_id_auto = d.trn_id_auto
+       left join app_operarios op on op.id = d.despachador_id
+      where d.entregado_en is not null ${filtro}
+      group by op.id, op.nombre
+      order by entregados desc`,
+    params
+  );
+  return rows;
+}
+
+export const despachoStore = {
+  // El bootstrap vive en el store de operaciones (mismo padrón de usuarios).
+  ensureBootstrapDespacho: () => opsStore.ensureBootstrapDespacho(),
+  listDespacho,
+  getOne,
+  recibirPedido,
+  entregarPedido,
+  marcarViernes,
+  reporteDespacho
+};
