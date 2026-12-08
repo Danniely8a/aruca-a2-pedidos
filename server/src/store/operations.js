@@ -19,7 +19,7 @@ function mapOperario(r) {
     id: Number(r.id),
     nombre: r.nombre || '',
     email: r.email || '',
-    rol: r.rol === 'jefe' ? 'jefe' : 'operario',
+    rol: r.rol === 'jefe' ? 'jefe' : r.rol === 'despacho' ? 'despacho' : 'operario',
     activo: r.activo !== false,
     creado_en: r.creado_en || null,
     actualizado_en: r.actualizado_en || null,
@@ -68,6 +68,36 @@ async function ensureBootstrapChief() {
   } catch (e) {
     // Si otro proceso ya creó el jefe, no es un error.
     if (e.code !== '23505') throw e;
+  }
+}
+
+// Crea (si faltan) los despachadores por defecto: Leo y Nelson.
+async function ensureBootstrapDespacho() {
+  const despachadores = [
+    { nombre: 'Leo', email: 'leo@aruca.com' },
+    { nombre: 'Nelson', email: 'nelson@aruca.com' }
+  ];
+  for (const d of despachadores) {
+    const mail = d.email.trim().toLowerCase();
+    const existe = await findByEmail(mail);
+    if (existe) {
+      // Si existe pero no tiene rol despacho, se corrige.
+      if (existe.rol !== 'despacho') {
+        await q(`update app_operarios set rol = 'despacho' where lower(email) = lower($1)`, [mail]);
+      }
+      continue;
+    }
+    const hash = await bcrypt.hash(config.opsAdminPassword, 10);
+    try {
+      // La tabla no tiene secuencia en id: se calcula max(id)+1.
+      await q(
+        `insert into app_operarios (id, nombre, email, password_hash, rol, activo)
+         values ((select coalesce(max(id),0)+1 from app_operarios), $1, $2, $3, 'despacho', true)`,
+        [d.nombre, mail, hash]
+      );
+    } catch (e) {
+      if (e.code !== '23505') throw e;
+    }
   }
 }
 
@@ -1287,6 +1317,7 @@ function permisosDe(pedido, actor) {
 
 export const opsStore = {
   ensureBootstrapChief,
+  ensureBootstrapDespacho,
   permisosDe,
   findById,
   findByEmail,

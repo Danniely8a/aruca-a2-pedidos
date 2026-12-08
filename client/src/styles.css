@@ -5348,3 +5348,87 @@ p {
     border-radius: 14px;
   }
 }
+
+/* ===== Módulo de Despacho ===== */
+.desp-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.desp-card {
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 4px 14px rgba(16, 32, 64, 0.04);
+}
+.desp-card.is-viernes {
+  border-color: #6ee7b7;
+  box-shadow: inset 4px 0 0 #10b981, 0 4px 14px rgba(16, 32, 64, 0.05);
+}
+.desp-card.en_camino {
+  border-color: #bfdbfe;
+  box-shadow: inset 4px 0 0 #3b82f6, 0 4px 14px rgba(16, 32, 64, 0.05);
+}
+.desp-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.desp-num {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--texto);
+}
+.desp-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.desp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.desp-tiempos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #f6f8fc;
+  border-radius: 10px;
+}
+.desp-tiempos > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.desp-tiempos span {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.desp-tiempos strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--azul);
+  font-size: 1rem;
+}
+.desp-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+@media (max-width: 720px) {
+  .desp-tiempos {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

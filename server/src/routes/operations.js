@@ -22,9 +22,10 @@ router.post(
       throw new ApiError(400, 'Correo y contraseña son obligatorios');
     }
 
-    // En Vercel el arranque es frío; garantiza las tablas y el jefe inicial.
+    // En Vercel el arranque es frío; garantiza las tablas y usuarios iniciales.
     await ensureAppSchema().catch(() => {});
     await opsStore.ensureBootstrapChief();
+    await opsStore.ensureBootstrapDespacho().catch(() => {});
 
     const operario = await opsStore.findByEmail(String(usuario).trim());
     const ok =
@@ -52,6 +53,14 @@ router.get(
 );
 
 router.use(requireOpsAuth);
+
+// El personal de despacho no opera el panel de almacén.
+router.use((req, res, next) => {
+  if (req.operario?.rol === 'despacho') {
+    return res.status(403).json({ error: 'Este usuario pertenece a Despacho' });
+  }
+  next();
+});
 
 router.get(
   '/pedidos',

@@ -6,11 +6,22 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import OperationsApp from './operaciones/OperationsApp.jsx';
+import DespachoApp from './despacho/DespachoApp.jsx';
 import './styles.css';
+
+const esDespacho =
+  window.location.pathname === '/despacho' ||
+  window.location.pathname.startsWith('/despacho/');
 
 const esOperaciones =
   window.location.pathname === '/operaciones' ||
   window.location.pathname.startsWith('/operaciones/');
+
+if (esDespacho) {
+  document.title = 'Aruca Despacho | Entregas';
+  const theme = document.querySelector('meta[name="theme-color"]');
+  if (theme) theme.setAttribute('content', '#1e40af');
+}
 
 if (esOperaciones) {
   document.title = 'Aruca Almacén | Operaciones';
@@ -33,7 +44,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      {esOperaciones ? (
+      {esDespacho ? (
+        <DespachoApp />
+      ) : esOperaciones ? (
         <OperationsApp />
       ) : (
         <ToastProvider>

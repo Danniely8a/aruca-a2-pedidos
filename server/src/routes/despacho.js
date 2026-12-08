@@ -1,0 +1,102 @@
+import { Router } from 'express';
+import { despachoStore } from '../store/despacho.js';
+import { requireOpsAuth } from '../middleware/opsAuth.js';
+import { asyncHandler, ApiError } from '../middleware/errors.js';
+
+const router = Router();
+router.use(requireOpsAuth);
+
+// Solo el personal de despacho (Leo/Nelson) o el jefe de almacén pueden operar.
+function requireDespacho(req, res, next) {
+  const rol = req.operario?.rol;
+  if (rol !== 'despacho' && rol !== 'jefe') {
+    return res.status(403).json({ error: 'Requiere acceso a despacho' });
+  }
+  next();
+}
+
+router.get(
+  '/pedidos',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const modo = req.query.modo || 'por_recibir';
+    const items = await despachoStore.listDespacho({ modo });
+    res.json({ items, total: items.length });
+  })
+);
+
+router.get(
+  '/resumen',
+  requireDespacho,
+  asyncHandler(async (_req, res) => {
+    const [porRecibir, enCamino, entregados] = await Promise.all([
+      despachoStore.listDespacho({ modo: 'por_recibir' }),
+      despachoStore.listDespacho({ modo: 'en_camino' }),
+      despachoStore.listDespacho({ modo: 'entregados' })
+    ]);
+    res.json({
+      por_recibir: porRecibir.length,
+      en_camino: enCamino.length,
+      entregados: entregados.length
+    });
+  })
+);
+
+router.get(
+  '/pedidos/:id',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const pedido = await despachoStore.getOne(req.params.id);
+    if (!pedido) throw new ApiError(404, 'Pedido no encontrado en despacho');
+    res.json({ pedido });
+  })
+);
+
+router.post(
+  '/pedidos/:id/recibir',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const esViernes = req.body?.es_viernes === true;
+    const pedido = await despachoStore.recibirPedido(req.params.id, req.operario, {
+      esViernes
+    });
+    res.json({ pedido });
+  })
+);
+
+router.post(
+  '/pedidos/:id/entregar',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const pedido = await despachoStore.entregarPedido(req.params.id, req.operario, {
+      nota: req.body?.nota || ''
+    });
+    res.json({ pedido });
+  })
+);
+
+router.post(
+  '/pedidos/:id/viernes',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const pedido = await despachoStore.marcarViernes(
+      req.params.id,
+      req.body?.es_viernes === true
+    );
+    res.json({ pedido });
+  })
+);
+
+router.get(
+  '/reporte',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const items = await despachoStore.reporteDespacho({
+      desde: req.query.desde || null,
+      hasta: req.query.hasta || null
+    });
+    res.json({ items });
+  })
+);
+
+export default router;
