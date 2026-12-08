@@ -88,6 +88,24 @@ router.post(
 );
 
 router.get(
+  '/zonas',
+  requireDespacho,
+  asyncHandler(async (_req, res) => {
+    const items = await despachoStore.listZonas();
+    res.json({ items });
+  })
+);
+
+router.post(
+  '/pedidos/:id/zona',
+  requireDespacho,
+  asyncHandler(async (req, res) => {
+    const pedido = await despachoStore.asignarZona(req.params.id, req.body?.zona || '');
+    res.json({ pedido });
+  })
+);
+
+router.get(
   '/reporte',
   requireDespacho,
   asyncHandler(async (req, res) => {
