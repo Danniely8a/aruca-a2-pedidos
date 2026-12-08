@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { despApi, despPost } from './api.js';
 import { useDespAuth } from './DespAuthContext.jsx';
+import { ZONAS, CALENDARIO, diaDeZona, diaHoy } from './zonas.js';
 
 const formatFecha = (v) => {
   if (!v) return '—';
@@ -90,33 +91,44 @@ export default function DespHome() {
   const asignarZona = (id, zona) =>
     cambiar((pid) => despPost(`/api/despacho/pedidos/${pid}/zona`, { zona }), id);
 
+  const hoy = diaHoy();
   const esViernesHoy = new Date().getDay() === 5;
 
-  // Zonas para el desplegable: las guardadas + las que aparezcan en los pedidos.
+  // Opciones del selector: zonas fijas del calendario + cualquier zona ya
+  // asignada que no esté en la lista (para no perderla).
   const opcionesZona = useMemo(() => {
-    const set = new Set(zonas);
+    const set = new Set(ZONAS);
+    zonas.forEach((z) => set.add(z));
     items.forEach((p) => {
       if (p.zona) set.add(p.zona);
     });
-    return [...set].sort((a, b) => a.localeCompare(b));
+    return [...set];
   }, [zonas, items]);
 
-  // Agrupación por zona (con filtro).
+  // Agrupación por día de la semana (calendario de transporte).
+  // Los pedidos se ubican en el día que corresponde a su zona.
   const grupos = useMemo(() => {
     const filtrados = zonaFiltro
       ? items.filter((p) => (p.zona || SIN_ZONA) === zonaFiltro)
       : items;
-    const map = new Map();
+    const porZona = new Map();
     for (const p of filtrados) {
       const z = p.zona || SIN_ZONA;
-      if (!map.has(z)) map.set(z, []);
-      map.get(z).push(p);
+      if (!porZona.has(z)) porZona.set(z, []);
+      porZona.get(z).push(p);
     }
-    // "Sin zona" al final.
-    return [...map.entries()].sort(([a], [b]) => {
+    // Orden: días del calendario (lunes→viernes) y al final lo que no tiene
+    // zona asignada.
+    const ordenDias = CALENDARIO.map((c) => c.zona);
+    return [...porZona.entries()].sort(([a], [b]) => {
       if (a === SIN_ZONA) return 1;
       if (b === SIN_ZONA) return -1;
-      return a.localeCompare(b);
+      const ia = ordenDias.indexOf(a);
+      const ib = ordenDias.indexOf(b);
+      if (ia === -1 && ib === -1) return a.localeCompare(b);
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
     });
   }, [items, zonaFiltro]);
 
@@ -195,6 +207,27 @@ export default function DespHome() {
         </select>
       </div>
 
+      {/* Calendario semanal: qué zona va cada día */}
+      <div className="desp-calendario">
+        {CALENDARIO.map((c) => {
+          const activo = c.dia === hoy;
+          const n = items.filter((p) => p.zona === c.zona).length;
+          return (
+            <button
+              key={c.dia}
+              type="button"
+              className={`desp-dia ${activo ? 'is-hoy' : ''}`}
+              onClick={() => setZonaFiltro(zonaFiltro === c.zona ? '' : c.zona)}
+              title={`Ver pedidos de ${c.zona}`}
+            >
+              <span className="desp-dia-nombre">{c.nombre}</span>
+              <span className="desp-dia-zona">{c.zona}</span>
+              {n > 0 && <span className="desp-dia-count">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+
       {error && <div className="alert alert-error">{error}</div>}
 
       {loading && items.length === 0 ? (
@@ -209,6 +242,9 @@ export default function DespHome() {
             <div className="desp-grupo-head">
               <h2>
                 <span className="desp-grupo-dot" /> {zona}
+                {diaDeZona(zona) && (
+                  <span className="desp-grupo-dia">{diaDeZona(zona)}</span>
+                )}
               </h2>
               <span className="tag">
                 {pedidos.length} pedido{pedidos.length === 1 ? '' : 's'}
