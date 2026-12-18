@@ -6098,3 +6098,189 @@ p {
     display: none;
   }
 }
+
+/* Limite de productos por documento (15) */
+.wz-max-hint {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.82em;
+}
+
+/* =====================================================================
+   Login compacto en móvil: todo visible sin scroll
+   (ventas, almacén y despacho)
+   ===================================================================== */
+@media (max-width: 640px) {
+  /* Una sola columna que ocupa exactamente la altura visible del móvil */
+  .login {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Cabecera de marca reducida a una barra con logo + título */
+  .login-brand {
+    padding: 12px 18px;
+    align-items: center;
+    justify-content: center;
+  }
+  .login-brand-inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    max-width: none;
+  }
+  .login-brand .logo-tile {
+    padding: 6px;
+    border-radius: 12px;
+    box-shadow: none;
+    flex-shrink: 0;
+  }
+  .login-brand .logo-tile svg,
+  .login-brand .logo-tile .logo {
+    width: 34px !important;
+    height: auto !important;
+  }
+  .login-brand h1 {
+    font-size: 1.25rem;
+    margin: 0;
+    letter-spacing: -0.2px;
+  }
+  .login-brand p {
+    display: none;
+  }
+  .login-points {
+    display: none;
+  }
+
+  /* El bloque del formulario ocupa el resto y se centra */
+  .login-form-wrap {
+    padding: 10px 12px 12px;
+    align-items: flex-start;
+    min-height: 0;
+  }
+  .login-form {
+    max-width: 420px;
+    padding: 16px 16px 14px;
+    border-radius: 16px;
+  }
+  /* El logo ya está arriba: no repetirlo en la tarjeta */
+  .login-form > .logo-tile-sm {
+    display: none;
+  }
+  .login-form h2 {
+    font-size: 1.18rem;
+    margin-bottom: 0;
+  }
+  .login-form > p.muted {
+    font-size: 0.8rem;
+    margin: 2px 0 8px;
+  }
+
+  /* Campos y botones más compactos */
+  .login-form .field {
+    margin-bottom: 10px;
+  }
+  .login-form .field > span {
+    font-size: 0.75rem;
+    margin-bottom: 3px;
+  }
+  .login-form .input {
+    padding: 10px 12px;
+    font-size: 0.92rem;
+  }
+  .login-form .password-toggle {
+    right: 10px;
+  }
+
+  /* Tarjeta "Acceder con Passkey" */
+  .passkey-login-card {
+    padding: 10px 12px;
+    gap: 10px;
+    margin: 8px 0 10px;
+    border-radius: 13px;
+  }
+  .passkey-login-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+  }
+  .passkey-login-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .passkey-login-title {
+    font-size: 0.9rem;
+  }
+  .passkey-login-sub {
+    font-size: 0.68rem;
+  }
+  .passkey-login-arrow {
+    display: none;
+  }
+  .login-divider {
+    margin: 8px 0 10px;
+    font-size: 0.72rem;
+  }
+
+  /* Mantener sesión iniciada */
+  .login-form .login-remember {
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+  }
+  .login-form .login-remember input {
+    width: 17px;
+    height: 17px;
+  }
+
+  /* Botones y enlaces secundarios */
+  .login-form .btn-lg {
+    padding: 11px 16px;
+    font-size: 0.95rem;
+  }
+  .login-form .login-alt {
+    margin-top: 8px;
+    font-size: 0.78rem;
+  }
+  .login-form .login-forgot {
+    margin-top: 8px;
+  }
+  .login-form .login-despacho-btn {
+    margin-top: 8px;
+    padding: 9px 14px;
+    font-size: 0.82rem;
+  }
+  .login-form .alert {
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    margin: 6px 0;
+  }
+
+  /* Sin footer ni indicador flotante que roben altura */
+  .login .site-footer {
+    display: none;
+  }
+  .login-status {
+    top: 8px;
+    right: 10px;
+    padding: 4px 9px;
+    font-size: 0.68rem;
+  }
+  .login .demo-box {
+    margin-top: 10px;
+    padding: 8px 10px;
+    font-size: 0.75rem;
+  }
+}
+
+/* Pantallas móviles muy bajas (p. ej. apaisado): permitir scroll mínimo */
+@media (max-width: 640px) and (max-height: 520px) {
+  .login {
+    height: auto;
+    overflow: auto;
+  }
+}

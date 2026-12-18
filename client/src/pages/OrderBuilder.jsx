@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, post } from '../api/client.js';
-import { useCart } from '../context/CartContext.jsx';
+import { useCart, MAX_ITEMS } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import ClienteSelector from '../components/ClienteSelector.jsx';
 import ProductoBuscador from '../components/ProductoBuscador.jsx';
@@ -165,6 +165,14 @@ export default function OrderBuilder() {
   };
 
   const agregarProducto = (p) => {
+    const yaEsta = cart.lines.some((l) => l.producto.id === p.id);
+    // Límite de productos por documento (pedido o presupuesto).
+    if (!yaEsta && cart.lines.length >= MAX_ITEMS) {
+      setError(
+        `Un documento puede tener como máximo ${MAX_ITEMS} productos. Quita uno para agregar otro.`
+      );
+      return;
+    }
     if (tipo === 10) {
       const enCarrito =
         cart.lines.find((l) => l.producto.id === p.id)?.cantidad || 0;
@@ -475,7 +483,8 @@ export default function OrderBuilder() {
           {lineas.length > 0 && (
             <div className="wzm-lista-head">
               <strong>
-                {itemCount} producto{itemCount === 1 ? '' : 's'}
+                {itemCount} producto{itemCount === 1 ? '' : 's'}{' '}
+                <span className="wz-max-hint">({itemCount}/{MAX_ITEMS})</span>
               </strong>
               <span>{cart.count} unidad{cart.count === 1 ? '' : 'es'}</span>
             </div>
@@ -587,7 +596,8 @@ export default function OrderBuilder() {
           <section className="card wzd-lista-card">
             <div className="wzd-lista-head">
               <strong>
-                {itemCount} producto{itemCount === 1 ? '' : 's'}
+                {itemCount} producto{itemCount === 1 ? '' : 's'}{' '}
+                <span className="wz-max-hint">({itemCount}/{MAX_ITEMS})</span>
               </strong>
               <span>{cart.count} unidad{cart.count === 1 ? '' : 'es'}</span>
             </div>

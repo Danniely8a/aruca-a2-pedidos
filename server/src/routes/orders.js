@@ -49,6 +49,13 @@ router.post(
     if (!Array.isArray(items) || items.length === 0) {
       throw new ApiError(400, 'El pedido debe tener al menos un producto');
     }
+    // Máximo de líneas por documento (pedido o presupuesto).
+    if (items.length > config.maxItemsPorDocumento) {
+      throw new ApiError(
+        400,
+        `Un documento puede tener como máximo ${config.maxItemsPorDocumento} productos`
+      );
+    }
 
     const vendedorCliente = req.user.rol === 'admin' ? null : req.user.id;
     const cliente = await store.getCustomer(cliente_id, vendedorCliente);

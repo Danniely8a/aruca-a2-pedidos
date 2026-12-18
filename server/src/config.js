@@ -53,6 +53,8 @@ export const config = {
   currency: process.env.CURRENCY || '$',
   // Zona horaria usada para agrupar los reportes por día/semana/mes
   reportTimezone: process.env.REPORT_TIMEZONE || 'America/Caracas',
+  // Máximo de líneas (productos) por documento: aplica a pedidos y presupuestos.
+  maxItemsPorDocumento: Math.max(1, int(process.env.MAX_ITEMS_DOCUMENTO, 15)),
   // Valores por defecto del mapeo A2 para pedidos creados desde la web
   depositSource: int(process.env.A2_DEPOSITO, 1),
   currencyCode: int(process.env.A2_MONEDA, 2),
