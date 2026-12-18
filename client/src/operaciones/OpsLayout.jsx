@@ -3,9 +3,10 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 import { useOpsAuth } from './OpsAuthContext.jsx';
 import { opsApi } from './api.js';
+import PasskeyPrompt from '../auth/PasskeyPrompt.jsx';
 
 export default function OpsLayout() {
-  const { user, logout } = useOpsAuth();
+  const { user, logout, sugerirPasskey, descartarSugerenciaPasskey } = useOpsAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [pendientes, setPendientes] = useState(0);
@@ -44,11 +45,12 @@ export default function OpsLayout() {
           { to: '/operaciones/operarios', label: 'Operarios', short: 'Equipo', icon: 'OP' },
           { to: '/operaciones/reportes', label: 'Reportes', short: 'Tiempos', icon: 'RE' }
         ]
-      : [])
+      : []),
+    { to: '/operaciones/perfil', label: 'Mi perfil', short: 'Perfil', icon: 'SE' }
   ];
 
-  const cerrarSesion = () => {
-    logout();
+  const cerrarSesion = async () => {
+    await logout();
     navigate('/operaciones/login', { replace: true });
   };
 
@@ -134,6 +136,12 @@ export default function OpsLayout() {
           </NavLink>
         ))}
       </nav>
+      {sugerirPasskey && (
+        <PasskeyPrompt
+          onDone={descartarSugerenciaPasskey}
+          onSkip={descartarSugerenciaPasskey}
+        />
+      )}
     </div>
   );
 }

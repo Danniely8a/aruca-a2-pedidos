@@ -11,6 +11,7 @@ import OrderDetail from './pages/OrderDetail.jsx';
 import Reports from './pages/Reports.jsx';
 import Settings from './pages/Settings.jsx';
 import Receivables from './pages/Receivables.jsx';
+import Perfil from './pages/Perfil.jsx';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/reportes" element={<Reports />} />
         <Route path="/cuentas-por-cobrar" element={<Receivables />} />
         <Route path="/configuracion" element={<Settings />} />
+        <Route path="/perfil" element={<Perfil />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

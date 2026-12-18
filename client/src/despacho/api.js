@@ -1,58 +1,37 @@
-const BASE = import.meta.env.VITE_API_URL || '';
+// API del módulo de despacho. La sesión va por cookie HttpOnly (authFetch).
+import { authFetch, AuthApiError, setAccessToken } from '../auth/client.js';
+
 export const DESP_TOKEN_KEY = 'a2_desp_token';
 export const DESP_USER_KEY = 'a2_desp_user';
 
 export class DespApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
-export async function despApi(path, { method = 'GET', body, auth = true } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
-  const token = localStorage.getItem(DESP_TOKEN_KEY);
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
-
-  let res;
+export async function despApi(path, { method = 'GET', body, auth = true, signal } = {}) {
   try {
-    res = await fetch(`${BASE}${path}`, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal
-    });
+    return await authFetch(path, { method, body, auth, signal });
   } catch (e) {
-    if (e?.name === 'AbortError') {
-      throw new DespApiError('El servidor tardó demasiado. Intenta de nuevo.', 0);
-    }
-    throw new DespApiError('No hay conexión con el servidor', 0);
-  } finally {
-    clearTimeout(timer);
-  }
-
-  let data = {};
-  try {
-    data = await res.json();
-  } catch {
-    data = {};
-  }
-
-  if (!res.ok) {
-    if (res.status === 401 && auth) {
-      localStorage.removeItem(DESP_TOKEN_KEY);
-      localStorage.removeItem(DESP_USER_KEY);
-      if (!window.location.pathname.startsWith('/despacho/login')) {
-        window.location.href = '/despacho/login';
+    if (e instanceof AuthApiError) {
+      if (e.status === 401 && auth) {
+        setAccessToken(null);
+        try {
+          localStorage.removeItem(DESP_TOKEN_KEY);
+          localStorage.removeItem(DESP_USER_KEY);
+        } catch {}
+        if (!window.location.pathname.startsWith('/despacho/login')) {
+          window.location.href = '/despacho/login';
+        }
       }
+      throw new DespApiError(e.message, e.status, e.code);
     }
-    throw new DespApiError(data.error || `Error ${res.status}`, res.status);
+    throw new DespApiError('Error inesperado', 500);
   }
-  return data;
 }
 
-export const despPost = (path, body, opts) =>
-  despApi(path, { ...opts, method: 'POST', body });
+export const despPost = (path, body, opts) => despApi(path, { ...opts, method: 'POST', body });
+export const despGet = (path, opts) => despApi(path, opts);

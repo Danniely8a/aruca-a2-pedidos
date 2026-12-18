@@ -5691,3 +5691,296 @@ p {
   margin: 6px 0 10px;
   color: var(--muted);
 }
+
+/* =====================================================================
+   Login con Passkeys, sesión persistente y "Seguridad y acceso"
+   ===================================================================== */
+.btn-passkey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.btn-passkey:hover:not(:disabled) {
+  background: linear-gradient(135deg, #14b8a6 0%, #0f766e 100%);
+  transform: translateY(-1px);
+}
+.btn-passkey svg {
+  flex-shrink: 0;
+}
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 16px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.login-divider::before,
+.login-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--borde);
+}
+.login-remember {
+  margin-bottom: 16px;
+  cursor: pointer;
+  user-select: none;
+}
+.login-remember input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--azul);
+}
+.login-forgot {
+  margin-top: 10px;
+  font-size: 0.82rem;
+}
+
+/* Ventana "Activa el acceso rápido" */
+.passkey-prompt-backdrop {
+  z-index: 120;
+}
+.passkey-prompt {
+  width: min(440px, 100%);
+}
+.passkey-prompt-body {
+  padding: 22px 24px 24px;
+  text-align: center;
+}
+.passkey-prompt-body > p {
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.5;
+  margin: 10px 0 18px;
+}
+.passkey-prompt-body .field {
+  text-align: left;
+}
+.passkey-icon {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #0f766e;
+  background: #ccfbf1;
+  box-shadow: 0 0 0 8px rgba(13, 148, 136, 0.08);
+}
+.passkey-prompt-actions {
+  display: grid;
+  gap: 10px;
+}
+
+/* Mi perfil · Seguridad y acceso */
+.perfil-page .seguridad-card {
+  max-width: 780px;
+  padding: 6px 0 0;
+  overflow: hidden;
+}
+.seguridad-card .card-head {
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--borde);
+  margin: 0;
+}
+.seguridad-card .card-head h2 {
+  font-size: 1.15rem;
+  margin-bottom: 2px;
+}
+.seg-block {
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--borde);
+}
+.seg-block:last-child {
+  border-bottom: 0;
+}
+.seg-block-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.seg-block-head > div,
+.seg-toggle > div {
+  display: grid;
+  gap: 2px;
+}
+.seg-block strong,
+.seg-toggle strong {
+  font-size: 0.95rem;
+}
+.seg-block .muted,
+.seg-toggle .muted {
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.seg-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+.seg-toggle input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--azul);
+  flex-shrink: 0;
+}
+.seg-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.seg-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fafbfe;
+}
+.seg-item-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.seg-item-main strong {
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.seg-item-main .muted {
+  font-size: 0.76rem;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.seg-item-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.seg-tag {
+  background: #ccfbf1;
+  color: #115e59;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.seg-inline {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.seg-inline .input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.seg-inline .btn {
+  flex-shrink: 0;
+}
+.seg-select {
+  max-width: 340px;
+}
+.seg-help {
+  margin-top: 8px;
+  font-size: 0.8rem;
+}
+.seg-form {
+  display: grid;
+  gap: 8px;
+  max-width: 380px;
+}
+.seg-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+.modal-sm {
+  width: min(420px, 100%);
+}
+.user-chip-link {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  border-radius: 10px;
+  padding: 6px 4px;
+  transition: background 0.16s ease;
+}
+.user-chip-link:hover {
+  background: #f1f4fb;
+}
+@media (max-width: 640px) {
+  .seg-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .seg-block-head {
+    flex-direction: column;
+  }
+  .seguridad-card .card-head,
+  .seg-block {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* ---------- Bloqueo de la aplicación ---------- */
+.applock-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(10, 18, 36, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.applock-card {
+  width: min(400px, 100%);
+  background: #fff;
+  border-radius: 20px;
+  padding: 30px 26px;
+  box-shadow: 0 30px 70px rgba(10, 18, 36, 0.45);
+  text-align: center;
+}
+.applock-card h2 {
+  font-size: 1.3rem;
+  margin-bottom: 4px;
+}
+.applock-card > p {
+  margin-bottom: 18px;
+}
+.applock-icon {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--azul);
+  background: #eef3ff;
+  box-shadow: 0 0 0 8px rgba(30, 86, 176, 0.08);
+}

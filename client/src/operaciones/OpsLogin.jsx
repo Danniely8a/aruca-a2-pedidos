@@ -2,22 +2,41 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 import { useOpsAuth } from './OpsAuthContext.jsx';
+import { webAuthnDisponible, esCancelacionWebAuthn } from '../auth/client.js';
+import { IconoHuella } from '../auth/PasskeyPrompt.jsx';
 
 export default function OpsLogin() {
-  const { login } = useOpsAuth();
+  const { login, loginPasskey } = useOpsAuth();
   const navigate = useNavigate();
   const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [persistente, setPersistente] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+
+  const passkeySoportado = webAuthnDisponible();
+
+  const accederConPasskey = async () => {
+    setError('');
+    setPasskeyLoading(true);
+    try {
+      await loginPasskey({ usuario: usuario.trim() || undefined, persistent: persistente });
+      navigate('/operaciones', { replace: true });
+    } catch (e) {
+      if (!esCancelacionWebAuthn(e)) setError(e.message || 'No se pudo usar el acceso rápido');
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await login(usuario.trim(), password);
+      await login(usuario.trim(), password, persistente);
       navigate('/operaciones', { replace: true });
     } catch (err) {
       setError(err.message);
@@ -56,6 +75,23 @@ export default function OpsLogin() {
 
           {error && <div className="alert alert-error">{error}</div>}
 
+          {passkeySoportado && (
+            <>
+              <button
+                type="button"
+                className="btn btn-passkey btn-block btn-lg"
+                disabled={passkeyLoading || loading}
+                onClick={accederConPasskey}
+              >
+                <IconoHuella size={20} />
+                <span>{passkeyLoading ? 'Verificando…' : 'Acceder con Passkey'}</span>
+              </button>
+              <div className="login-divider">
+                <span>o ingresa con tu contraseña</span>
+              </div>
+            </>
+          )}
+
           <label className="field">
             <span>Correo</span>
             <input
@@ -90,7 +126,16 @@ export default function OpsLogin() {
             </div>
           </label>
 
-          <button className="btn btn-primary btn-block btn-lg" disabled={loading}>
+          <label className="check login-remember">
+            <input
+              type="checkbox"
+              checked={persistente}
+              onChange={(e) => setPersistente(e.target.checked)}
+            />
+            <span>Mantener sesión iniciada</span>
+          </label>
+
+          <button className="btn btn-primary btn-block btn-lg" disabled={loading || passkeyLoading}>
             {loading ? 'Validando…' : 'Entrar a operaciones'}
           </button>
 

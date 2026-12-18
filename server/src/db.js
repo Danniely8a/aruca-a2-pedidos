@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { config } from './config.js';
+import { ensureSecuritySchema } from './securitySchema.js';
 
 const { Pool } = pg;
 
@@ -246,4 +247,7 @@ export async function ensureAppSchema() {
     // Si alguna tabla no existe en esta instalación, se omite sin romper el arranque.
     await pool.query(sql).catch(() => {});
   }
+
+  // Capa de sesiones persistentes, passkeys y bloqueo (tablas propias app_auth_*).
+  await ensureSecuritySchema().catch((e) => console.warn('[auth_schema]', e.message));
 }

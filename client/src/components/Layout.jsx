@@ -6,9 +6,10 @@ import ServerStatus from './ServerStatus.jsx';
 import InstallApp from './InstallApp.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import PasskeyPrompt from '../auth/PasskeyPrompt.jsx';
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout, sugerirPasskey, descartarSugerenciaPasskey } = useAuth();
   const cart = useCart();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -21,6 +22,7 @@ export default function Layout() {
     { to: '/pedidos', label: 'Historial', short: 'Historial', icon: '≣' },
     { to: '/cuentas-por-cobrar', label: 'Cuentas por cobrar', short: 'Cobros', icon: '₵' },
     { to: '/reportes', label: 'Reportes', short: 'Reportes', icon: '▥' },
+    { to: '/perfil', label: 'Mi perfil', short: 'Perfil', icon: '◉' },
     ...(user?.rol === 'admin'
       ? [{ to: '/configuracion', label: 'Configuración', short: 'Config.', icon: '⚙' }]
       : [])
@@ -30,8 +32,8 @@ export default function Layout() {
     ['/', '/pedido', '/productos', '/clientes', '/pedidos', '/cuentas-por-cobrar'].includes(item.to)
   );
 
-  const cerrarSesion = () => {
-    logout();
+  const cerrarSesion = async () => {
+    await logout();
     cart.reset();
     navigate('/login');
   };
@@ -66,13 +68,20 @@ export default function Layout() {
         </nav>
 
         <div className="sidebar-foot">
-          <div className="user-chip">
+          <button
+            type="button"
+            className="user-chip user-chip-link"
+            onClick={() => {
+              setOpen(false);
+              navigate('/perfil');
+            }}
+          >
             <div className="avatar">{(user?.nombre || '?').charAt(0).toUpperCase()}</div>
             <div className="user-meta">
               <strong>{user?.nombre}</strong>
-              <span>{user?.rol === 'admin' ? 'Administrador' : 'Vendedor'}</span>
+              <span>{user?.rol === 'admin' ? 'Administrador' : 'Vendedor'} · Seguridad</span>
             </div>
-          </div>
+          </button>
           <InstallApp />
           <button className="btn btn-ghost btn-block" onClick={cerrarSesion}>
             Cerrar sesión
@@ -121,6 +130,13 @@ export default function Layout() {
           </NavLink>
         ))}
       </nav>
+
+      {sugerirPasskey && (
+        <PasskeyPrompt
+          onDone={descartarSugerenciaPasskey}
+          onSkip={descartarSugerenciaPasskey}
+        />
+      )}
     </div>
   );
 }

@@ -2,19 +2,21 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 import { useDespAuth } from './DespAuthContext.jsx';
+import PasskeyPrompt from '../auth/PasskeyPrompt.jsx';
 
 export default function DespLayout() {
-  const { user, logout } = useDespAuth();
+  const { user, logout, sugerirPasskey, descartarSugerenciaPasskey } = useDespAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   const NAV = [
     { to: '/despacho', label: 'Entregas', short: 'Entregas', icon: 'DP', end: true },
-    { to: '/despacho/reportes', label: 'Reportes', short: 'Tiempos', icon: 'RE' }
+    { to: '/despacho/reportes', label: 'Reportes', short: 'Tiempos', icon: 'RE' },
+    { to: '/despacho/perfil', label: 'Mi perfil', short: 'Perfil', icon: 'SE' }
   ];
 
-  const cerrarSesion = () => {
-    logout();
+  const cerrarSesion = async () => {
+    await logout();
     navigate('/despacho/login', { replace: true });
   };
 
@@ -90,6 +92,12 @@ export default function DespLayout() {
           </NavLink>
         ))}
       </nav>
+      {sugerirPasskey && (
+        <PasskeyPrompt
+          onDone={descartarSugerenciaPasskey}
+          onSkip={descartarSugerenciaPasskey}
+        />
+      )}
     </div>
   );
 }

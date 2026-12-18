@@ -1,48 +1,53 @@
+import {
+  AuthApiError,
+  authFetch,
+  getAccessToken,
+  setAccessToken,
+  setOnUnauthorized
+} from '../auth/client.js';
+
 const BASE = import.meta.env.VITE_API_URL || '';
 
 export class ApiClientError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
-export async function api(path, { method = 'GET', body, auth = true } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
-  const token = localStorage.getItem('a2_token');
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
+// La sesión vive en una cookie HttpOnly (`aruca_sid`). El JWT corto (15 min)
+// solo se guarda en memoria; si se pierde al recargar, /api/auth/session lo
+// recupera a partir de la cookie.
+export { setAccessToken, getAccessToken, setOnUnauthorized };
 
-  let res;
+export async function api(path, { method = 'GET', body, auth = true, signal } = {}) {
   try {
-    res = await fetch(`${BASE}${path}`, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined
-    });
-  } catch {
-    throw new ApiClientError('No hay conexión con el servidor', 0);
-  }
-
-  let data = {};
-  try {
-    data = await res.json();
-  } catch {
-    data = {};
-  }
-
-  if (!res.ok) {
-    if (res.status === 401 && auth) {
-      localStorage.removeItem('a2_token');
-      localStorage.removeItem('a2_user');
-      if (!window.location.pathname.startsWith('/login')) {
-        window.location.href = '/login';
+    return await authFetch(path, { method, body, auth, signal });
+  } catch (e) {
+    if (e instanceof AuthApiError) {
+      if (e.status === 401 && auth) {
+        setAccessToken(null);
+        if (
+          !window.location.pathname.startsWith('/login') &&
+          !window.location.pathname.startsWith('/operaciones/login') &&
+          !window.location.pathname.startsWith('/despacho/login')
+        ) {
+          const destino = window.location.pathname.startsWith('/operaciones')
+            ? '/operaciones/login'
+            : window.location.pathname.startsWith('/despacho')
+              ? '/despacho/login'
+              : '/login';
+          window.location.href = destino;
+        }
       }
+      throw new ApiClientError(e.message, e.status, e.code);
     }
-    throw new ApiClientError(data.error || `Error ${res.status}`, res.status);
+    throw new ApiClientError('Error inesperado', 500);
   }
-  return data;
 }
 
 export const get = (path, opts) => api(path, opts);
 export const post = (path, body, opts) => api(path, { ...opts, method: 'POST', body });
 export const patch = (path, body, opts) => api(path, { ...opts, method: 'PATCH', body });
+export const del = (path, opts) => api(path, { ...opts, method: 'DELETE' });
