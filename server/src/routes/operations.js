@@ -1,10 +1,8 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
-import { ensureAppSchema } from '../db.js';
 import { opsStore } from '../store/operations.js';
 import { store } from '../store/index.js';
 import { config } from '../config.js';
-import { signOpsToken, requireOpsAuth, requireJefe } from '../middleware/opsAuth.js';
+import { requireOpsAuth, requireJefe } from '../middleware/opsAuth.js';
 import { asyncHandler, ApiError } from '../middleware/errors.js';
 
 const router = Router();
@@ -14,44 +12,9 @@ const idPositivo = (value) => {
   return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-router.post(
-  '/auth/login',
-  asyncHandler(async (req, res) => {
-    const { usuario, password } = req.body || {};
-    if (!usuario || !password) {
-      throw new ApiError(400, 'Correo y contraseña son obligatorios');
-    }
-
-    // En Vercel el arranque es frío; garantiza las tablas y usuarios iniciales.
-    await ensureAppSchema().catch(() => {});
-    await opsStore.ensureBootstrapChief();
-    await opsStore.ensureBootstrapDespacho().catch(() => {});
-
-    const operario = await opsStore.findByEmail(String(usuario).trim());
-    const ok =
-      operario &&
-      operario.activo &&
-      (await bcrypt.compare(String(password), operario.password_hash));
-    if (!ok) throw new ApiError(401, 'Correo o contraseña incorrectos');
-
-    res.json({
-      token: signOpsToken(operario),
-      user: {
-        id: Number(operario.id),
-        nombre: operario.nombre,
-        email: operario.email,
-        rol: operario.rol
-      }
-    });
-  })
-);
-
-router.get(
-  '/auth/me',
-  requireOpsAuth,
-  asyncHandler(async (req, res) => res.json({ user: req.operario }))
-);
-
+// El login y /auth/me de operaciones viven en routes/auth.js (opsAuthRouter),
+// montado en app.js como /api/operaciones/auth. Así ventas y operaciones
+// comparten la misma capa de sesiones, cookies y passkeys.
 router.use(requireOpsAuth);
 
 // El personal de despacho no opera el panel de almacén.

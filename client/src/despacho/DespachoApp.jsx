@@ -4,6 +4,7 @@ import DespLogin from './DespLogin.jsx';
 import DespLayout from './DespLayout.jsx';
 import DespHome from './DespHome.jsx';
 import DespReports from './DespReports.jsx';
+import DespPerfil from './DespPerfil.jsx';
 
 function Splash() {
   return (
@@ -39,6 +40,7 @@ export default function DespachoApp() {
         <Route element={<DespProtected />}>
           <Route element={<DespLayout />}>
             <Route path="/despacho" element={<DespHome />} />
+            <Route path="/despacho/perfil" element={<DespPerfil />} />
             <Route path="/despacho/reportes" element={<DespReports />} />
           </Route>
         </Route>

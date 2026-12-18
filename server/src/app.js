@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { isConnected, ensureAppSchema } from './db.js';
 import { mode, store } from './store/index.js';
-import authRoutes from './routes/auth.js';
+import authRoutes, { opsAuthRouter } from './routes/auth.js';
 import catalogRoutes from './routes/catalog.js';
 import orderRoutes from './routes/orders.js';
 import dashboardRoutes from './routes/dashboard.js';
@@ -45,6 +45,8 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+// Login/me de almacén y despacho (misma capa de sesiones que ventas).
+app.use('/api/operaciones/auth', opsAuthRouter);
 app.use('/api/operaciones', operationsRoutes);
 app.use('/api/despacho', despachoRoutes);
 app.use('/api', catalogRoutes);

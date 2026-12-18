@@ -1,59 +1,107 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '../api/client.js';
+import { api, setAccessToken } from '../api/client.js';
+import { loginWebAuthn } from '../auth/client.js';
 
 const AuthContext = createContext(null);
 
+// Entorno de ventas (A2 Pedidos).
+// La sesión se guarda en una cookie HttpOnly; al abrir la app se recupera con
+// GET /api/auth/session (no hay tokens en localStorage).
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('a2_user')) || null;
-    } catch {
-      return null;
-    }
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [seguridad, setSeguridad] = useState({
+    hasPasskey: false,
+    lock_mode: 'off',
+    persistent: false,
+    last_unlock_at: null
   });
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem('a2_token')));
+  // Tras un login por contraseña sin Passkey, se ofrece activar el acceso rápido
+  // (el prompt se muestra en el Layout, ya dentro de la app).
+  const [sugerirPasskey, setSugerirPasskey] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('a2_token');
-    if (!token) return;
-    api('/api/auth/me')
+    let cancel = false;
+    api('/api/auth/session', { auth: false })
       .then((data) => {
-        setUser(data.user);
-        localStorage.setItem('a2_user', JSON.stringify(data.user));
+        if (cancel) return;
+        if (data.authenticated && data.user && data.user.scope === 'ventas') {
+          if (data.token) setAccessToken(data.token);
+          setUser(data.user);
+          setSeguridad({
+            hasPasskey: data.hasPasskey === true,
+            lock_mode: data.lock_mode || 'off',
+            persistent: data.persistent === true,
+            last_unlock_at: data.last_unlock_at || null
+          });
+        } else {
+          setUser(null);
+        }
       })
       .catch(() => {
-        setUser(null);
-        localStorage.removeItem('a2_token');
-        localStorage.removeItem('a2_user');
+        if (!cancel) setUser(null);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancel) setLoading(false);
+      });
+    return () => {
+      cancel = true;
+    };
   }, []);
 
   const value = useMemo(
     () => ({
       user,
       loading,
-      async login(usuario, password) {
+      seguridad,
+      setSeguridad,
+      sugerirPasskey,
+      descartarSugerenciaPasskey: () => setSugerirPasskey(false),
+      async login(usuario, password, persistent = false) {
         const data = await api('/api/auth/login', {
           method: 'POST',
-          body: { usuario, password },
+          body: { usuario, password, modulo: 'ventas', persistent },
           auth: false
         });
-        localStorage.setItem('a2_token', data.token);
-        localStorage.setItem('a2_user', JSON.stringify(data.user));
+        setAccessToken(data.token);
         setUser(data.user);
+        setSeguridad({
+          hasPasskey: data.hasPasskey === true,
+          lock_mode: data.lock_mode || 'off',
+          persistent: data.persistent === true,
+          last_unlock_at: null
+        });
+        setSugerirPasskey(data.hasPasskey !== true);
         return data.user;
       },
-      logout() {
-        localStorage.removeItem('a2_token');
-        localStorage.removeItem('a2_user');
+      async loginPasskey({ usuario, persistent = false } = {}) {
+        const data = await loginWebAuthn({ usuario, modulo: 'ventas', persistent });
+        setAccessToken(data.token);
+        setUser(data.user);
+        setSeguridad({
+          hasPasskey: true,
+          lock_mode: data.lock_mode || 'off',
+          persistent: data.persistent === true,
+          last_unlock_at: new Date().toISOString()
+        });
+        return data.user;
+      },
+      async logout() {
+        try {
+          await api('/api/auth/logout', { method: 'POST', auth: false });
+        } catch {
+          // aunque falle la red, limpiamos estado local
+        }
+        setAccessToken(null);
         setUser(null);
       }
     }),
-    [user, loading]
+    [user, loading, seguridad, sugerirPasskey]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
+// Igual que useAuth pero devuelve null si no hay AuthProvider (almacén/despacho).
+export const useAuthOptional = () => useContext(AuthContext);

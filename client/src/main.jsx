@@ -7,6 +7,7 @@ import { CartProvider } from './context/CartContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import OperationsApp from './operaciones/OperationsApp.jsx';
 import DespachoApp from './despacho/DespachoApp.jsx';
+import AppLock from './auth/AppLock.jsx';
 import './styles.css';
 
 const esDespacho =
@@ -45,14 +46,20 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       {esDespacho ? (
-        <DespachoApp />
+        <AppLock>
+          <DespachoApp />
+        </AppLock>
       ) : esOperaciones ? (
-        <OperationsApp />
+        <AppLock>
+          <OperationsApp />
+        </AppLock>
       ) : (
         <ToastProvider>
           <AuthProvider>
             <CartProvider>
-              <App />
+              <AppLock>
+                <App />
+              </AppLock>
             </CartProvider>
           </AuthProvider>
         </ToastProvider>

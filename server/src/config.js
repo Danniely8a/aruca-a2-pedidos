@@ -18,6 +18,33 @@ export const config = {
   opsAdminNombre: process.env.OPS_ADMIN_NOMBRE || 'Jefe de Almacén',
   opsAdminEmail: process.env.OPS_ADMIN_EMAIL || 'humberto@aruca.com',
   opsAdminPassword: process.env.OPS_ADMIN_PASSWORD || '123456',
+  // ---- Sesión persistente y Passkeys (WebAuthn) ----
+  sessionCookieName: process.env.SESSION_COOKIE_NAME || 'aruca_sid',
+  sessionTtlDays: int(process.env.SESSION_TTL_DAYS, 30),
+  sessionShortHours: int(process.env.SESSION_SHORT_HOURS, 12),
+  sessionAbsoluteDays: int(process.env.SESSION_ABSOLUTE_DAYS, 60),
+  // Ajuste por rol: "admin=7,vendedor=30,jefe=30,despacho=30,operario=30"
+  sessionTtlByRole: (() => {
+    const out = {};
+    for (const par of (process.env.SESSION_TTL_DAYS_BY_ROLE || '').split(',')) {
+      const [rol, dias] = par.split('=').map((s) => s && s.trim());
+      const n = Number(dias);
+      if (rol && Number.isFinite(n) && n > 0) out[rol] = Math.trunc(n);
+    }
+    return out;
+  })(),
+  cookieSecure: process.env.COOKIE_SECURE === '1',
+  reauthValidMinutes: int(process.env.REAUTH_VALID_MINUTES, 10),
+  loginMaxAttempts: int(process.env.LOGIN_MAX_ATTEMPTS, 8),
+  // Relying Party de WebAuthn.
+  // WEBAUTHN_RP_ID debe ser el dominio (sin esquema). WEBAUTHN_ORIGINS admite
+  // varios orígenes separados por coma (p. ej. https://ventas... y http://localhost:5173).
+  webauthnRpId: (process.env.WEBAUTHN_RP_ID || '').trim(),
+  webauthnRpName: process.env.WEBAUTHN_RP_NAME || 'Aruca A2 Pedidos',
+  webauthnOrigins: (process.env.WEBAUTHN_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   // Impuesto: acepta 0.16 (fracción) o 16 (porcentaje) → se normaliza a fracción
   taxRate: (() => {
     const v = int(process.env.TAX_RATE, 0.16);

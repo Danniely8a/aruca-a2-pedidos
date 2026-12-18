@@ -8,6 +8,7 @@ import OpsOrderDetail from './OpsOrderDetail.jsx';
 import OpsDeliveryNote from './OpsDeliveryNote.jsx';
 import OpsWorkers from './OpsWorkers.jsx';
 import OpsReports from './OpsReports.jsx';
+import OpsPerfil from './OpsPerfil.jsx';
 
 function Splash() {
   return (
@@ -48,6 +49,7 @@ export default function OperationsApp() {
         <Route element={<OpsProtected />}>
           <Route element={<OpsLayout />}>
             <Route path="/operaciones" element={<OpsHome />} />
+            <Route path="/operaciones/perfil" element={<OpsPerfil />} />
             <Route path="/operaciones/pedidos" element={<OpsOrders />} />
             <Route path="/operaciones/pedidos/:id" element={<OpsOrderDetail />} />
             <Route element={<OpsSoloJefe />}>
