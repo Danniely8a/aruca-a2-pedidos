@@ -4,6 +4,9 @@ import { api } from '../api/client.js';
 const CartContext = createContext(null);
 const STORAGE_KEY = 'a2_cart';
 
+// Máximo de productos (líneas) por documento, sea pedido o presupuesto.
+export const MAX_ITEMS = 15;
+
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
 const emptyCart = {
@@ -97,6 +100,7 @@ export function CartProvider({ children }) {
       impuestos,
       total,
       count: lines.reduce((a, l) => a + l.cantidad, 0),
+      maxItems: MAX_ITEMS,
 
       async setCliente(cliente) {
         if (!cliente) {
@@ -181,6 +185,10 @@ export function CartProvider({ children }) {
                   : i
               )
             };
+          }
+          // Límite: hasta 15 productos por documento (pedido o presupuesto).
+          if (c.items.length >= MAX_ITEMS) {
+            return c;
           }
           return {
             ...c,
