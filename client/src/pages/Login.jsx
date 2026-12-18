@@ -6,7 +6,7 @@ import ServerStatus from '../components/ServerStatus.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api/client.js';
 import { webAuthnDisponible, esCancelacionWebAuthn } from '../auth/client.js';
-import { IconoHuella } from '../auth/PasskeyPrompt.jsx';
+import BotonPasskey from '../auth/BotonPasskey.jsx';
 
 export default function Login() {
   const { login, loginPasskey } = useAuth();
@@ -89,15 +89,11 @@ export default function Login() {
 
           {passkeySoportado && (
             <>
-              <button
-                type="button"
-                className="btn btn-passkey btn-block btn-lg"
-                disabled={passkeyLoading || loading}
+              <BotonPasskey
                 onClick={accederConPasskey}
-              >
-                <IconoHuella size={20} />
-                <span>{passkeyLoading ? 'Verificando…' : 'Acceder con Passkey'}</span>
-              </button>
+                loading={passkeyLoading}
+                disabled={loading}
+              />
               <div className="login-divider">
                 <span>o ingresa con tu contraseña</span>
               </div>

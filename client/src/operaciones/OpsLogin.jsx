@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 import { useOpsAuth } from './OpsAuthContext.jsx';
 import { webAuthnDisponible, esCancelacionWebAuthn } from '../auth/client.js';
-import { IconoHuella } from '../auth/PasskeyPrompt.jsx';
+import BotonPasskey from '../auth/BotonPasskey.jsx';
 
 export default function OpsLogin() {
   const { login, loginPasskey } = useOpsAuth();
@@ -77,15 +77,11 @@ export default function OpsLogin() {
 
           {passkeySoportado && (
             <>
-              <button
-                type="button"
-                className="btn btn-passkey btn-block btn-lg"
-                disabled={passkeyLoading || loading}
+              <BotonPasskey
                 onClick={accederConPasskey}
-              >
-                <IconoHuella size={20} />
-                <span>{passkeyLoading ? 'Verificando…' : 'Acceder con Passkey'}</span>
-              </button>
+                loading={passkeyLoading}
+                disabled={loading}
+              />
               <div className="login-divider">
                 <span>o ingresa con tu contraseña</span>
               </div>
