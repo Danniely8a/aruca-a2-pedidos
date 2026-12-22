@@ -1,0 +1,900 @@
+/* =====================================================================
+   A2 PEDIDOS — Pantalla de inicio de sesión premium
+   Estilos encapsulados bajo .a2-login (no afectan al resto de la app)
+   ===================================================================== */
+
+.a2-login,
+.a2-login * {
+  box-sizing: border-box;
+}
+
+.a2-login {
+  --navy: #031b40;
+  --navy-deep: #02132f;
+  --blue-dark: #003b80;
+  --blue-primary: #005bc4;
+  --blue-bright: #008fef;
+  --blue-light: #60b9ff;
+
+  --white: #ffffff;
+  --surface: #f8fafd;
+  --background: #edf3f9;
+
+  --text-primary: #081b3d;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border: #cbd5e1;
+
+  --success: #16c94c;
+  --warning: #f59e0b;
+  --danger: #dc2626;
+
+  --orange: #e87900;
+  --orange-bright: #ff9800;
+  --orange-light: #fff5e5;
+
+  --radius-card: 22px;
+  --radius-button: 15px;
+  --radius-input: 11px;
+
+  --shadow-card: 0 16px 36px rgba(3, 27, 64, 0.12);
+  --shadow-button: 0 7px 16px rgba(0, 59, 128, 0.22);
+
+  --gradient-blue: linear-gradient(155deg, #008fef 0%, #005bc4 35%, #003b80 70%, #031b40 100%);
+  --gradient-header: linear-gradient(115deg, #02132f 0%, #031b40 45%, #003b80 100%);
+
+  font-family: 'Inter', 'Roboto', system-ui, sans-serif;
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: clip;
+  padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+  background:
+    radial-gradient(ellipse at 0% 25%, rgba(0, 143, 239, 0.12), transparent 45%),
+    linear-gradient(180deg, #dceaf7 0%, #f4f7fb 55%, #edf3f9 100%);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Variante despacho: acento naranja en la cabecera */
+.a2-login-despacho {
+  --gradient-header: linear-gradient(115deg, #2b1500 0%, #4a2500 45%, #e87900 100%);
+  --gradient-blue: linear-gradient(155deg, #ffb347 0%, #e87900 40%, #8a4600 100%);
+  --shadow-button: 0 7px 16px rgba(232, 121, 0, 0.25);
+}
+
+.a2-login button,
+.a2-login input {
+  font-family: inherit;
+}
+
+.a2-login button,
+.a2-login a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.a2-login button {
+  cursor: pointer;
+}
+
+.a2-login button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+/* ---------- Encabezado ---------- */
+.a2-login-header {
+  position: relative;
+  width: 100%;
+  min-height: 172px;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--gradient-header);
+}
+
+.a2-warehouse-background {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.34;
+  filter: blur(1px);
+}
+
+.a2-warehouse-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.a2-login-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(2, 19, 47, 0.94), rgba(3, 27, 64, 0.45));
+  z-index: 1;
+}
+
+.a2-brand {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.a2-logo-container {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 62px;
+  height: 62px;
+  padding: 8px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.a2-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.a2-brand-separator {
+  width: 1px;
+  height: 49px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.a2-brand-text {
+  min-width: 0;
+}
+
+.a2-brand-text h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(23px, 7vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  line-height: 1.15;
+}
+
+.a2-brand-text p {
+  margin: 7px 0 0;
+  color: #e3edff;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 2.6px;
+  white-space: nowrap;
+}
+
+/* ---------- Indicador de conexión ---------- */
+.a2-connection {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 14px;
+  padding: 6px 13px;
+  border-radius: 30px;
+  background: #ffffff;
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12);
+}
+
+.a2-status-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.a2-connection.ok .a2-status-dot {
+  background: var(--success);
+  box-shadow: 0 0 0 3px rgba(22, 201, 76, 0.12);
+}
+
+.a2-connection.check .a2-status-dot {
+  background: var(--warning);
+}
+
+.a2-connection.down .a2-status-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+/* ---------- Ondas ---------- */
+.a2-header-waves {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: -1px;
+  width: 100%;
+  height: 65px;
+  pointer-events: none;
+}
+
+.a2-footer-waves {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 52px;
+  pointer-events: none;
+}
+
+/* ---------- Tarjeta principal ---------- */
+.a2-login-card {
+  position: relative;
+  z-index: 5;
+  width: calc(100% - 32px);
+  max-width: 440px;
+  margin-top: -25px;
+  padding: 18px 19px 18px;
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, #ffffff 0%, #f9fbfe 65%, #f4f8fc 100%);
+  box-shadow: var(--shadow-card);
+}
+
+.a2-login-heading {
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.a2-login-heading h2 {
+  margin: 0;
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.9px;
+  color: var(--text-primary);
+}
+
+.a2-login-heading p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+/* ---------- Acceso rápido ---------- */
+.a2-quick-access {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 11px;
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 16px;
+  background: var(--gradient-blue);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(0, 91, 196, 0.23), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  text-align: left;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.a2-biometric-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(0, 22, 65, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.a2-quick-separator {
+  width: 1px;
+  height: 34px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.a2-quick-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+
+.a2-quick-text strong {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.a2-quick-text small {
+  color: #e3eeff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.a2-quick-chevron {
+  flex-shrink: 0;
+}
+
+.a2-quick-access:active {
+  transform: scale(0.985);
+}
+
+/* ---------- Separador ---------- */
+.a2-login-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 12px 0;
+}
+
+.a2-login-divider span {
+  flex: 1;
+  height: 1px;
+  background: #d3dce8;
+}
+
+.a2-login-divider p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ---------- Formulario y campos ---------- */
+.a2-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.a2-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.a2-field label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.a2-field label svg {
+  color: var(--text-secondary);
+}
+
+.a2-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #bfcbdc;
+  border-radius: var(--radius-input);
+  box-shadow: 0 2px 4px rgba(3, 27, 64, 0.03);
+  color: var(--text-secondary);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.a2-input-wrapper:focus-within {
+  border-color: var(--blue-primary);
+  box-shadow: 0 0 0 3px rgba(0, 91, 196, 0.1);
+}
+
+.a2-input-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.a2-input-wrapper input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  outline: none;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+.a2-input-wrapper input::placeholder {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.a2-password-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin-right: -8px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+}
+
+/* ---------- Sesión y recuperación ---------- */
+.a2-session-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.a2-remember {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  font-size: 11px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.a2-remember input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--blue-primary);
+}
+
+.a2-recover {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--blue-primary);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.a2-recover-hint {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #eef5ff;
+  color: #1e3a5f;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.a2-recover-hint a {
+  color: var(--blue-primary);
+  font-weight: 600;
+}
+
+.a2-auth-error {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ---------- Botón principal ---------- */
+.a2-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: var(--radius-button);
+  background: linear-gradient(155deg, #0079d9 0%, #004b9e 40%, #031b40 100%);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: var(--shadow-button);
+  transition: transform 0.15s ease;
+}
+
+.a2-login-despacho .a2-submit {
+  background: linear-gradient(155deg, #ff9800 0%, #e87900 45%, #7a3d00 100%);
+}
+
+.a2-submit:active {
+  transform: scale(0.985);
+}
+
+.a2-spinner {
+  animation: a2-spin 0.8s linear infinite;
+}
+
+@keyframes a2-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Tarjetas de módulos ---------- */
+.a2-module-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.a2-module {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 80px;
+  padding: 10px 9px 15px;
+  overflow: hidden;
+  border: 1px solid var(--module-border);
+  border-radius: 15px;
+  background: var(--module-background);
+  color: var(--text-primary);
+  text-decoration: none;
+  box-shadow: 0 5px 12px rgba(3, 27, 64, 0.07);
+  transition: transform 0.15s ease;
+}
+
+.a2-module-warehouse,
+.a2-module-ventas {
+  --module-accent: #0067d9;
+  --module-border: #bfdbfe;
+  --module-wave: #0096ef;
+  --module-background: linear-gradient(145deg, #ffffff 0%, #eaf4ff 60%, #d5eafe 100%);
+}
+
+.a2-module-dispatch {
+  --module-accent: #e87900;
+  --module-border: #fed7aa;
+  --module-wave: #ff9800;
+  --module-background: linear-gradient(145deg, #ffffff 0%, #fff5e5 60%, #ffe7be 100%);
+}
+
+.a2-module-icon {
+  flex-shrink: 0;
+  width: 27px;
+  height: 27px;
+  color: var(--module-accent);
+  stroke-width: 1.8;
+}
+
+.a2-module-separator {
+  width: 1px;
+  height: 40px;
+  flex-shrink: 0;
+  background: var(--module-accent);
+  opacity: 0.5;
+}
+
+.a2-module-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+.a2-module-text strong {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  line-height: 1.15;
+}
+
+.a2-module-text small {
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  color: #24364e;
+}
+
+.a2-module-arrow {
+  position: absolute;
+  top: 9px;
+  right: 6px;
+  width: 12px;
+  height: 12px;
+  color: var(--module-accent);
+}
+
+.a2-module::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -8%;
+  bottom: -16px;
+  width: 120%;
+  height: 29px;
+  background: var(--module-wave);
+  border-radius: 70% 0 0 0;
+  transform: rotate(-7deg);
+  border-top: 2px solid rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+
+.a2-module:active {
+  transform: scale(0.98);
+}
+
+.a2-login-note {
+  margin: 9px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.a2-login .demo-box {
+  margin-top: 14px;
+  background: #eef3ff;
+  border: 1px dashed var(--blue-primary);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 3px;
+  font-size: 0.8rem;
+  color: var(--navy);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 420px) {
+  .a2-login-header {
+    min-height: 162px;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-bottom: 36px;
+  }
+  .a2-login-card {
+    margin-top: -20px;
+  }
+  .a2-login-heading {
+    margin-bottom: 12px;
+  }
+  .a2-login-heading h2 {
+    font-size: 26px;
+  }
+  .a2-login-form {
+    gap: 9px;
+  }
+  .a2-quick-access {
+    min-height: 60px;
+  }
+  .a2-module {
+    min-height: 76px;
+    padding-bottom: 12px;
+  }
+  .a2-login-note {
+    margin-top: 5px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 374px) {
+  .a2-login-header {
+    min-height: 156px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .a2-login-card {
+    width: calc(100% - 24px);
+    padding: 18px 14px;
+  }
+  .a2-brand {
+    gap: 10px;
+  }
+  .a2-logo-container {
+    width: 53px;
+    height: 53px;
+  }
+  .a2-brand-text h1 {
+    font-size: 25px;
+  }
+  .a2-brand-text p {
+    font-size: 8px;
+    letter-spacing: 2px;
+  }
+  .a2-login-heading h2 {
+    font-size: 26px;
+  }
+  .a2-login-heading {
+    margin-bottom: 10px;
+  }
+  .a2-quick-text strong {
+    font-size: 16px;
+  }
+  .a2-quick-access {
+    gap: 8px;
+    padding: 9px 10px;
+  }
+  .a2-module {
+    gap: 5px;
+    padding: 10px 8px 18px;
+  }
+  .a2-module-icon {
+    width: 23px;
+    height: 23px;
+  }
+  .a2-module-text strong {
+    font-size: 13px;
+  }
+  .a2-module-separator {
+    display: none;
+  }
+  .a2-module-text small {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 339px) {
+  .a2-module-grid {
+    grid-template-columns: 1fr;
+  }
+  .a2-module {
+    min-height: 74px;
+    padding: 12px 16px;
+  }
+  .a2-module-arrow {
+    position: static;
+    width: 17px;
+    height: 17px;
+  }
+  .a2-module-separator {
+    display: block;
+  }
+  .a2-session-options {
+    gap: 0 10px;
+  }
+}
+
+@media (min-width: 430px) {
+  .a2-login-card {
+    padding: 25px;
+  }
+  .a2-module {
+    padding: 12px 10px 20px;
+  }
+  .a2-module-text strong {
+    font-size: 16px;
+  }
+  .a2-module-text small {
+    font-size: 11px;
+  }
+}
+
+@media (min-width: 768px) {
+  .a2-login-header {
+    min-height: 235px;
+  }
+  .a2-login-card {
+    margin-top: -35px;
+    padding: 28px;
+  }
+  .a2-login-heading h2 {
+    font-size: 32px;
+  }
+  .a2-brand-text h1 {
+    font-size: 34px;
+  }
+  .a2-logo-container {
+    width: 72px;
+    height: 72px;
+  }
+  .a2-header-waves {
+    height: 90px;
+  }
+  .a2-footer-waves {
+    height: 72px;
+  }
+}
+
+/* Pantallas de poca altura (apaisado / teclado abierto): permitir scroll sin cortar */
+@media (max-height: 560px) {
+  .a2-login {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* En pantallas altas (móviles modernos) algo más de aire para equilibrar
+   la tarjeta sobre las ondas del pie sin generar scroll */
+@media (min-width: 360px) and (max-width: 520px) and (min-height: 835px) {
+  .a2-login-header {
+    min-height: 184px;
+    padding-bottom: 44px;
+  }
+  .a2-login-card {
+    margin-top: -26px;
+    padding-top: 22px;
+    padding-bottom: 22px;
+  }
+  .a2-login-heading {
+    margin-bottom: 18px;
+  }
+  .a2-login-divider {
+    margin: 15px 0;
+  }
+  .a2-login-form {
+    gap: 12px;
+  }
+  .a2-quick-access {
+    min-height: 66px;
+  }
+  .a2-module-grid {
+    margin-top: 17px;
+  }
+  .a2-module {
+    min-height: 88px;
+    padding-bottom: 17px;
+  }
+  .a2-footer-waves {
+    height: 58px;
+  }
+}
+
+@media (min-width: 520px) and (min-height: 560px) {
+  .a2-login-header {
+    min-height: 165px;
+  }
+}
+
+.a2-login button:focus-visible,
+.a2-login a:focus-visible {
+  outline: 3px solid #008fef;
+  outline-offset: 3px;
+}
+
+.a2-login input:focus,
+.a2-login input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a2-login *,
+  .a2-login *::before,
+  .a2-login *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

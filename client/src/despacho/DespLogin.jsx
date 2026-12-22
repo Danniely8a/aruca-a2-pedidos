@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Logo from '../components/Logo.jsx';
 import { useDespAuth } from './DespAuthContext.jsx';
 import { webAuthnDisponible, esCancelacionWebAuthn } from '../auth/client.js';
-import BotonPasskey from '../auth/BotonPasskey.jsx';
+import LoginShell from '../login/LoginShell.jsx';
 
 export default function DespLogin() {
   const { login, loginPasskey } = useDespAuth();
@@ -34,6 +33,10 @@ export default function DespLogin() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!usuario.trim() || !password) {
+      setError('Correo y contraseña son obligatorios');
+      return;
+    }
     setLoading(true);
     try {
       await login(usuario.trim(), password, persistente);
@@ -46,103 +49,32 @@ export default function DespLogin() {
   };
 
   return (
-    <div className="login ops-login">
-      <section className="login-brand">
-        <div className="login-brand-inner">
-          <div className="logo-tile">
-            <Logo size={120} />
-          </div>
-          <h1>Aruca Despacho</h1>
-          <p>Módulo de entregas: recibe los pedidos validados y regístralos como entregados con sus tiempos.</p>
-          <ul className="login-points">
-            <li>Pedidos listos para despachar</li>
-            <li>Control de entregas (Leo · Nelson)</li>
-            <li>Tiempos de espera, entrega y total</li>
-            <li>Transporte de los viernes</li>
-          </ul>
-        </div>
-      </section>
-
-      <section className="login-form-wrap">
-        <form className="login-form" onSubmit={submit}>
-          <div className="logo-tile logo-tile-sm">
-            <Logo size={46} />
-          </div>
-          <h2>Acceso de despacho</h2>
-          <p className="muted">Ingresa con tu cuenta de despacho</p>
-
-          {error && <div className="alert alert-error">{error}</div>}
-
-          {passkeySoportado && (
-            <>
-              <BotonPasskey
-                onClick={accederConPasskey}
-                loading={passkeyLoading}
-                disabled={loading}
-              />
-              <div className="login-divider">
-                <span>o ingresa con tu contraseña</span>
-              </div>
-            </>
-          )}
-
-          <label className="field">
-            <span>Correo</span>
-            <input
-              className="input"
-              type="email"
-              value={usuario}
-              onChange={(e) => setUsuario(e.target.value)}
-              placeholder="leo@aruca.com"
-              autoComplete="username"
-              autoFocus
-            />
-          </label>
-
-          <label className="field">
-            <span>Contraseña</span>
-            <div className="password">
-              <input
-                className="input"
-                type={showPass ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPass((v) => !v)}
-              >
-                {showPass ? 'Ocultar' : 'Ver'}
-              </button>
-            </div>
-          </label>
-
-          <label className="check login-remember">
-            <input
-              type="checkbox"
-              checked={persistente}
-              onChange={(e) => setPersistente(e.target.checked)}
-            />
-            <span>Mantener sesión iniciada</span>
-          </label>
-
-          <button className="btn btn-primary btn-block btn-lg" disabled={loading || passkeyLoading}>
-            {loading ? 'Validando…' : 'Entrar a despacho'}
-          </button>
-
-          <a className="link login-alt" href="/operaciones/login">
-            Acceso de almacén
-          </a>
-          <a className="link login-alt" href="/login">
-            Acceso para vendedores
-          </a>
-        </form>
-      </section>
-
-      <footer className="site-footer">Aruca Maquinarias C.A. · Despacho</footer>
-    </div>
+    <LoginShell
+      modo="despacho"
+      titulo="Aruca Despacho"
+      subtitulo="MÓDULO DE ENTREGAS"
+      heading="Acceso de despacho"
+      headingSub="Ingresa con tu cuenta de despacho"
+      usuarioLabel="Correo"
+      usuarioPlaceholder="leo@aruca.com"
+      usuarioTipo="email"
+      iconoUsuario="mail"
+      botonTexto="Entrar a despacho"
+      botonCargando="Validando…"
+      passkeySoportado={passkeySoportado}
+      passkeyLoading={passkeyLoading}
+      loading={loading}
+      error={error}
+      usuario={usuario}
+      onUsuario={setUsuario}
+      password={password}
+      onPassword={setPassword}
+      showPass={showPass}
+      onTogglePass={() => setShowPass((v) => !v)}
+      persistente={persistente}
+      onPersistente={setPersistente}
+      onLogin={submit}
+      onPasskey={accederConPasskey}
+    />
   );
 }

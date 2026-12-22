@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Logo from '../components/Logo.jsx';
-import Footer from '../components/Footer.jsx';
-import ServerStatus from '../components/ServerStatus.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api/client.js';
 import { webAuthnDisponible, esCancelacionWebAuthn } from '../auth/client.js';
-import BotonPasskey from '../auth/BotonPasskey.jsx';
+import LoginShell from '../login/LoginShell.jsx';
 
 export default function Login() {
   const { login, loginPasskey } = useAuth();
@@ -46,6 +43,10 @@ export default function Login() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!usuario.trim() || !password) {
+      setError('Usuario y contraseña son obligatorios');
+      return;
+    }
     setLoading(true);
     try {
       await login(usuario.trim(), password, persistente);
@@ -58,117 +59,33 @@ export default function Login() {
   };
 
   return (
-    <div className="login">
-      <ServerStatus className="login-status" />
-      <section className="login-brand">
-        <div className="login-brand-inner">
-          <div className="logo-tile">
-            <Logo size={120} />
-          </div>
-          <h1>A2 Pedidos</h1>
-          <p>
-            Monta y envía pedidos desde cualquier lugar. La conexión directa con el
-            sistema A2 mantiene clientes, precios y existencias siempre al día.
-          </p>
-          <ul className="login-points">
-            <li>Catálogo en línea con búsqueda rápida</li>
-            <li>Historial y seguimiento de cada pedido</li>
-          </ul>
-        </div>
-      </section>
-
-      <section className="login-form-wrap">
-        <form className="login-form" onSubmit={submit}>
-          <div className="logo-tile logo-tile-sm">
-            <Logo size={46} />
-          </div>
-          <h2>Iniciar sesión</h2>
-          <p className="muted">Ingresa con tu cuenta de vendedor</p>
-
-          {error && <div className="alert alert-error">{error}</div>}
-
-          {passkeySoportado && (
-            <>
-              <BotonPasskey
-                onClick={accederConPasskey}
-                loading={passkeyLoading}
-                disabled={loading}
-              />
-              <div className="login-divider">
-                <span>o ingresa con tu contraseña</span>
-              </div>
-            </>
-          )}
-
-          <label className="field">
-            <span>Usuario o correo</span>
-            <input
-              className="input"
-              value={usuario}
-              onChange={(e) => setUsuario(e.target.value)}
-              placeholder="vendedor@empresa.com"
-              autoComplete="username"
-              autoFocus
-            />
-          </label>
-
-          <label className="field">
-            <span>Contraseña</span>
-            <div className="password">
-              <input
-                className="input"
-                type={showPass ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPass((v) => !v)}
-              >
-                {showPass ? 'Ocultar' : 'Ver'}
-              </button>
-            </div>
-          </label>
-
-          <label className="check login-remember">
-            <input
-              type="checkbox"
-              checked={persistente}
-              onChange={(e) => setPersistente(e.target.checked)}
-            />
-            <span>Mantener sesión iniciada</span>
-          </label>
-
-          <button className="btn btn-primary btn-block btn-lg" disabled={loading || passkeyLoading}>
-            {loading ? 'Validando…' : 'Iniciar sesión'}
-          </button>
-
-          <a className="link login-alt login-forgot" href="mailto:soporte@arucamaquinarias.com?subject=Recuperar%20contrase%C3%B1a">
-            Recuperar contraseña
-          </a>
-
-          <a className="link login-alt" href="/operaciones/login">
-            ¿Eres del personal de almacén? Entrar aquí
-          </a>
-
-          <a className="btn btn-ghost btn-block login-despacho-btn" href="/despacho/login">
-            Ir a Despacho (entregas)
-          </a>
-
-          {demo && (
-            <div className="demo-box">
-              <strong>Modo demostración (sin base de datos)</strong>
-              <span>admin@empresa.com · admin123</span>
-              <span>carlos@empresa.com · vendedor123</span>
-            </div>
-          )}
-        </form>
-      </section>
-
-      <Footer />
-    </div>
+    <LoginShell
+      modo="ventas"
+      titulo="A2 Pedidos"
+      subtitulo="MÓDULO COMERCIAL"
+      heading="Iniciar sesión"
+      headingSub="Ingresa con tu cuenta de vendedor"
+      usuarioLabel="Usuario o correo"
+      usuarioPlaceholder="vendedor@empresa.com"
+      usuarioTipo="text"
+      iconoUsuario="mail"
+      botonTexto="Iniciar sesión"
+      botonCargando="Iniciando sesión…"
+      passkeySoportado={passkeySoportado}
+      passkeyLoading={passkeyLoading}
+      loading={loading}
+      error={error}
+      usuario={usuario}
+      onUsuario={setUsuario}
+      password={password}
+      onPassword={setPassword}
+      showPass={showPass}
+      onTogglePass={() => setShowPass((v) => !v)}
+      persistente={persistente}
+      onPersistente={setPersistente}
+      onLogin={submit}
+      onPasskey={accederConPasskey}
+      demo={demo}
+    />
   );
 }
