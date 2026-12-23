@@ -79,6 +79,18 @@ export default function LoginShell({
             <p>{subtitulo}</p>
           </div>
         </div>
+
+        {modo !== 'ventas' && (
+          <div className={`a2-module-badge a2-module-badge-${modo}`} role="status" aria-label={`Estás en el módulo ${modo === 'almacen' ? 'Almacén' : 'Despacho'}`}>
+            {modo === 'almacen' ? (
+              <IconBoxes size={16} aria-hidden="true" />
+            ) : (
+              <IconTruck size={16} aria-hidden="true" />
+            )}
+            <span>MÓDULO {modo === 'almacen' ? 'ALMACÉN' : 'DESPACHO'}</span>
+          </div>
+        )}
+
         <div className={`a2-connection ${conexion.estado}`} role="status" title={ETIQUETA_CONEXION[conexion.estado]}>
           <span className="a2-status-dot" aria-hidden="true" />
           {conexion.etiqueta}

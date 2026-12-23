@@ -62,12 +62,51 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Variante almacén: acento verde-azulado (mismo del módulo de operaciones) */
+.a2-login-almacen {
+  --gradient-header: linear-gradient(115deg, #052e2b 0%, #0f766e 55%, #115e59 100%);
+  --gradient-blue: linear-gradient(155deg, #2dd4bf 0%, #0d9488 40%, #115e59 100%);
+  --shadow-button: 0 7px 16px rgba(15, 118, 110, 0.25);
+}
+
 /* Variante despacho: acento naranja en la cabecera */
 .a2-login-despacho {
   --gradient-header: linear-gradient(115deg, #2b1500 0%, #4a2500 45%, #e87900 100%);
   --gradient-blue: linear-gradient(155deg, #ffb347 0%, #e87900 40%, #8a4600 100%);
   --shadow-button: 0 7px 16px rgba(232, 121, 0, 0.25);
 }
+
+/* Badge de módulo en la cabecera (almacén / despacho) */
+.a2-module-badge {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(4px);
+}
+
+.a2-module-badge-almacen {
+  color: #ccfbf1;
+  border-color: rgba(45, 212, 191, 0.55);
+  background: rgba(13, 148, 136, 0.28);
+}
+
+.a2-module-badge-despacho {
+  color: #ffedd5;
+  border-color: rgba(255, 152, 0, 0.6);
+  background: rgba(232, 121, 0, 0.3);
+}
+
 
 .a2-login button,
 .a2-login input {
@@ -533,6 +572,10 @@
   transition: transform 0.15s ease;
 }
 
+.a2-login-almacen .a2-submit {
+  background: linear-gradient(155deg, #14b8a6 0%, #0d9488 45%, #115e59 100%);
+}
+
 .a2-login-despacho .a2-submit {
   background: linear-gradient(155deg, #ff9800 0%, #e87900 45%, #7a3d00 100%);
 }
@@ -687,6 +730,24 @@
     padding-top: calc(16px + env(safe-area-inset-top, 0px));
     padding-bottom: 36px;
   }
+  .a2-login-almacen .a2-login-header,
+  .a2-login-despacho .a2-login-header {
+    min-height: 150px;
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    padding-bottom: 32px;
+  }
+  .a2-login-almacen .a2-module-badge,
+  .a2-login-despacho .a2-module-badge {
+    margin-top: 7px;
+    padding: 3px 10px;
+    font-size: 9px;
+  }
+  .a2-login-almacen .a2-connection,
+  .a2-login-despacho .a2-connection {
+    margin-top: 7px;
+    padding: 5px 11px;
+    font-size: 11px;
+  }
   .a2-login-card {
     margin-top: -20px;
   }
@@ -707,8 +768,12 @@
     padding-bottom: 12px;
   }
   .a2-login-note {
-    margin-top: 5px;
-    font-size: 10px;
+    margin-top: 4px;
+    font-size: 9.5px;
+    line-height: 1.25;
+  }
+  .a2-module-badge {
+    margin-top: 8px;
   }
 }
 
@@ -843,6 +908,25 @@
   .a2-login-header {
     min-height: 184px;
     padding-bottom: 44px;
+  }
+  /* Almacén / despacho: la cabecera lleva además el badge de módulo y la
+     tarjeta la etiqueta "Estás en…", así que se recorta el aire extra para
+     que todo siga cabiendo sin scroll en móviles modernos. */
+  .a2-login-almacen .a2-login-header,
+  .a2-login-despacho .a2-login-header {
+    min-height: 170px;
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    padding-bottom: 36px;
+  }
+  .a2-login-almacen .a2-module-badge,
+  .a2-login-despacho .a2-module-badge {
+    margin-top: 8px;
+    padding: 3px 10px;
+    font-size: 9px;
+  }
+  .a2-login-almacen .a2-connection,
+  .a2-login-despacho .a2-connection {
+    margin-top: 8px;
   }
   .a2-login-card {
     margin-top: -26px;
