@@ -9,6 +9,7 @@ import OperationsApp from './operaciones/OperationsApp.jsx';
 import DespachoApp from './despacho/DespachoApp.jsx';
 import AppLock from './auth/AppLock.jsx';
 import './styles.css';
+import './login/login-premium.css';
 
 const esDespacho =
   window.location.pathname === '/despacho' ||
@@ -34,6 +35,17 @@ if (esOperaciones) {
     'meta[name="apple-mobile-web-app-title"]'
   );
   if (appleTitle) appleTitle.setAttribute('content', 'Aruca Almacén');
+}
+
+// Pantallas de acceso: barra del sistema en azul marino corporativo (#031B40),
+// como pide el diseño del login. No se cambia el manifest de la PWA.
+const esLogin =
+  window.location.pathname === '/login' ||
+  window.location.pathname === '/operaciones/login' ||
+  window.location.pathname === '/despacho/login';
+if (esLogin) {
+  const theme = document.querySelector('meta[name="theme-color"]');
+  if (theme) theme.setAttribute('content', '#031B40');
 }
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
