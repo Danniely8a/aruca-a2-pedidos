@@ -15,6 +15,7 @@ import settingsRoutes from './routes/settings.js';
 import operationsRoutes from './routes/operations.js';
 import receivablesRoutes from './routes/receivables.js';
 import despachoRoutes from './routes/despacho.js';
+import notificationRoutes from './routes/notifications.js';
 import { ApiError } from './middleware/errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -49,6 +50,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/operaciones/auth', opsAuthRouter);
 app.use('/api/operaciones', operationsRoutes);
 app.use('/api/despacho', despachoRoutes);
+// Notificaciones antes de los routers genéricos '/api' (que aplican requireAuth).
+app.use('/api/notifications', notificationRoutes);
 app.use('/api', catalogRoutes);
 app.use('/api', orderRoutes);
 app.use('/api', dashboardRoutes);

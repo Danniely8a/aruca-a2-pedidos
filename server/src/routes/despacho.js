@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { despachoStore } from '../store/despacho.js';
 import { requireOpsAuth } from '../middleware/opsAuth.js';
 import { asyncHandler, ApiError } from '../middleware/errors.js';
+import { eventos } from '../notifications/service.js';
 
 const router = Router();
 router.use(requireOpsAuth);
@@ -71,6 +72,13 @@ router.post(
     const pedido = await despachoStore.recibirPedido(req.params.id, req.operario, {
       esViernes
     });
+    // Pedido despachado (sale a ruta) → avisar al vendedor responsable.
+    eventos
+      .pedidoDespachado({
+        orderId: pedido?.id ?? req.params.id,
+        numero: pedido?.numero
+      })
+      .catch((e) => console.warn('[notif] despachado:', e.message));
     res.json({ pedido });
   })
 );
@@ -83,6 +91,13 @@ router.post(
       nota: req.body?.nota || '',
       receptor: req.body?.receptor || ''
     });
+    // Pedido entregado → avisar al vendedor responsable.
+    eventos
+      .pedidoEntregado({
+        orderId: pedido?.id ?? req.params.id,
+        numero: pedido?.numero
+      })
+      .catch((e) => console.warn('[notif] entregado:', e.message));
     res.json({ pedido });
   })
 );

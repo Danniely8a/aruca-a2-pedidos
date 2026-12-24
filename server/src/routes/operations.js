@@ -4,6 +4,7 @@ import { store } from '../store/index.js';
 import { config } from '../config.js';
 import { requireOpsAuth, requireJefe } from '../middleware/opsAuth.js';
 import { asyncHandler, ApiError } from '../middleware/errors.js';
+import { eventos } from '../notifications/service.js';
 
 const router = Router();
 
@@ -123,6 +124,18 @@ router.post(
       req.body?.motivo || '',
       req.operario
     );
+    // Incidencia: se avisa solo cuando se marca el faltante (no al retirarlo).
+    if (faltante) {
+      const item = (pedido?.items || []).find((i) => String(i.id) === String(req.params.itemId));
+      eventos
+        .incidencia({
+          orderId: pedido?.id ?? req.params.id,
+          numero: pedido?.numero,
+          item: item?.descripcion || item?.codigo || '',
+          motivo: req.body?.motivo || ''
+        })
+        .catch((e) => console.warn('[notif] incidencia:', e.message));
+    }
     res.json({ pedido });
   })
 );
@@ -132,6 +145,13 @@ router.post(
   requireJefe,
   asyncHandler(async (req, res) => {
     const pedido = await opsStore.validateOrder(req.params.id, req.operario);
+    // Pedido preparado → avisar a Despacho.
+    eventos
+      .pedidoPreparado({
+        orderId: pedido?.id ?? req.params.id,
+        numero: pedido?.numero
+      })
+      .catch((e) => console.warn('[notif] preparado:', e.message));
     res.json({ pedido });
   })
 );

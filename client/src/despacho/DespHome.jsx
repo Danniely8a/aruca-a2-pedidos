@@ -176,14 +176,24 @@ export default function DespHome() {
   const asignarZona = (id, zona) =>
     cambiar((pid) => despPost(`/api/despacho/pedidos/${pid}/zona`, { zona }), id);
 
-  const abrirDetalle = (id) => {
+  const abrirDetalle = useCallback((id) => {
+    if (!id) return;
     setDetalle(null);
     setDetalleCargando(true);
     despApi(`/api/despacho/pedidos/${id}/detalle`)
       .then((d) => setDetalle(d))
       .catch((e) => setError(e.message))
       .finally(() => setDetalleCargando(false));
-  };
+  }, []);
+
+  // Acceso directo desde una notificación: /despacho?pedido=ID abre su detalle.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('pedido');
+    if (id) {
+      abrirDetalle(id);
+      window.history.replaceState({}, '', '/despacho');
+    }
+  }, [abrirDetalle]);
 
   const abrirEntrega = (p) => {
     setEntregaModal(p);

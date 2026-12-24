@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuthOptional } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import PushSettings from '../notifications/PushSettings.jsx';
 import {
   webAuthnDisponible,
   registroWebAuthn,
@@ -375,6 +376,9 @@ export default function Perfil({ user: userProp, onLogout, onClose } = {}) {
             </p>
           )}
         </div>
+
+        {/* ---------- Notificaciones push ---------- */}
+        <PushSettings onNotify={(msg) => toast.show(msg)} />
 
         {/* ---------- Cambiar contraseña ---------- */}
         <div className="seg-block">

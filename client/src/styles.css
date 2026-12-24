@@ -6284,3 +6284,269 @@ p {
     overflow: auto;
   }
 }
+
+/* =====================================================================
+   Campana de notificaciones + configuración de push
+   ===================================================================== */
+.notif-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.notif-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.notif-btn:hover {
+  color: var(--azul);
+  border-color: var(--azul);
+}
+.notif-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 19px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #fff;
+}
+.notif-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  box-shadow: 0 18px 44px rgba(10, 18, 36, 0.22);
+  z-index: 70;
+  overflow: hidden;
+}
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--borde);
+  flex-wrap: wrap;
+}
+.notif-head strong {
+  font-size: 0.95rem;
+}
+.notif-readall {
+  border: 0;
+  background: transparent;
+  color: var(--azul-claro);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+.notif-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.notif-empty {
+  margin: 0;
+  padding: 26px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.notif-error {
+  color: var(--err);
+}
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #f0f3f8;
+  background: #fff;
+  padding: 11px 14px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: background 0.14s ease;
+}
+.notif-item:hover {
+  background: #f6f9ff;
+}
+.notif-item.is-unread {
+  background: #f2f7ff;
+}
+.notif-item.is-read {
+  opacity: 0.82;
+}
+.notif-icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #e8f0fe;
+  color: #1e56b0;
+}
+.notif-icon.tipo-pedido_preparado {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.notif-icon.tipo-pedido_despachado {
+  background: #ffedd5;
+  color: #c2410c;
+}
+.notif-icon.tipo-pedido_entregado {
+  background: #dcfce7;
+  color: #15803d;
+}
+.notif-icon.tipo-incidencia {
+  background: #fef3c7;
+  color: #b45309;
+}
+.notif-icon.tipo-pedido_anulado {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.notif-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.notif-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.notif-title-row strong {
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+.notif-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2563eb;
+  flex-shrink: 0;
+}
+.notif-msg {
+  font-size: 0.8rem;
+  color: #334155;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.notif-meta {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.notif-list::-webkit-scrollbar {
+  width: 8px;
+}
+.notif-list::-webkit-scrollbar-thumb {
+  background: #d7deea;
+  border-radius: 8px;
+}
+
+/* Configuración de push en Perfil */
+.push-title-icon {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: -3px;
+  color: var(--azul);
+}
+.push-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.push-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.push-chip.is-on {
+  background: #dcfce7;
+  color: #15803d;
+}
+.push-chip.is-off {
+  background: #eef2f7;
+  color: #475569;
+}
+.push-devices {
+  font-size: 0.76rem;
+}
+.push-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+@media (max-width: 700px) {
+  .notif-panel {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 68px;
+    width: auto;
+  }
+  .topbar .notif-panel {
+    top: 64px;
+  }
+  .notif-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* Topbar en móvil: la campana añade un botón; el título largo y el botón
+   "Montar documento" (presente en la nav inferior) se compactan para no
+   desbordar el encabezado. */
+@media (max-width: 700px) {
+  .topbar {
+    gap: 8px;
+  }
+  .topbar > .btn-primary {
+    display: none;
+  }
+  /* En ventas el título largo se oculta (la marca está en el menú);
+     en almacén/despacho se mantiene el título del módulo. */
+  .shell:not(.ops-shell) .topbar .topbar-title {
+    display: none;
+  }
+  .ops-shell .topbar .topbar-title {
+    font-size: 0.82rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar .server-status {
+    flex: 1;
+    justify-content: flex-start;
+  }
+  .ops-shell .topbar .server-status {
+    display: none;
+  }
+}

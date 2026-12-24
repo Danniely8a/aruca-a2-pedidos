@@ -14,6 +14,7 @@ import {
   resolverJti
 } from '../middleware/auth.js';
 import { asyncHandler, ApiError } from '../middleware/errors.js';
+import { bajaDispositivosDeUsuario } from '../notifications/service.js';
 import {
   SESSION_COOKIE,
   LOCK_MODES,
@@ -265,6 +266,11 @@ router.post(
   asyncHandler(async (req, res) => {
     const ses = await sesionActual(req);
     if (ses) await revocarSesion(ses.jti, 'logout').catch(() => {});
+    // Al cerrar sesión se desvinculan los dispositivos push del usuario para
+    // que el navegador no siga recibiendo notificaciones de esta cuenta.
+    if (ses?.userKey) {
+      await bajaDispositivosDeUsuario(ses.userKey).catch(() => {});
+    }
     const cookie = leerCookie(req, SESSION_COOKIE);
     if (cookie) await revocarDispositivoPorToken(cookie, 'logout').catch(() => {});
     clearSessionCookie(req, res);
@@ -656,6 +662,7 @@ router.post(
       throw new ApiError(403, 'Se requiere confirmar tu identidad nuevamente');
     }
     await revocarTodasSesiones(ses.userKey, 'logout-all', ses.jti);
+    await bajaDispositivosDeUsuario(ses.userKey).catch(() => {});
     res.json({ ok: true });
   })
 );

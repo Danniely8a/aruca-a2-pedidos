@@ -8,6 +8,7 @@ import { ToastProvider } from './context/ToastContext.jsx';
 import OperationsApp from './operaciones/OperationsApp.jsx';
 import DespachoApp from './despacho/DespachoApp.jsx';
 import AppLock from './auth/AppLock.jsx';
+import { NotificationProvider } from './notifications/NotificationContext.jsx';
 import './styles.css';
 import './login/login-premium.css';
 
@@ -59,18 +60,24 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       {esDespacho ? (
         <AppLock>
-          <DespachoApp />
+          <NotificationProvider>
+            <DespachoApp />
+          </NotificationProvider>
         </AppLock>
       ) : esOperaciones ? (
         <AppLock>
-          <OperationsApp />
+          <NotificationProvider>
+            <OperationsApp />
+          </NotificationProvider>
         </AppLock>
       ) : (
         <ToastProvider>
           <AuthProvider>
             <CartProvider>
               <AppLock>
-                <App />
+                <NotificationProvider>
+                  <App />
+                </NotificationProvider>
               </AppLock>
             </CartProvider>
           </AuthProvider>

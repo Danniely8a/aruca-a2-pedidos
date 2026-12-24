@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 import { useDespAuth } from './DespAuthContext.jsx';
 import PasskeyPrompt from '../auth/PasskeyPrompt.jsx';
+import NotificationBell from '../notifications/NotificationBell.jsx';
 
 export default function DespLayout() {
   const { user, logout, sugerirPasskey, descartarSugerenciaPasskey } = useDespAuth();
@@ -69,6 +70,7 @@ export default function DespLayout() {
           </button>
           <div className="topbar-title">Despacho de pedidos</div>
           <span className="ops-topbar-badge">DESPACHO</span>
+          <NotificationBell />
         </header>
 
         <main className="content">

@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { asyncHandler, ApiError } from '../middleware/errors.js';
 import { calcOrderTotals, round2 } from '../store/totals.js';
+import { eventos } from '../notifications/service.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -125,6 +126,16 @@ router.post(
       tasa: config.taxRate
     };
 
+    // Notificación a almacén (no bloquea ni retrasa la respuesta si falla).
+    eventos
+      .nuevoDocumento({
+        orderId: pedido.id,
+        numero: pedido.numero,
+        tipo: pedido.tipo,
+        cliente: cliente?.nombre || cliente?.descripcion || ''
+      })
+      .catch((e) => console.warn('[notif] nuevoDocumento:', e.message));
+
     res.status(201).json({
       pedido: { ...pedido, cliente },
       totales: oficiales
@@ -175,6 +186,16 @@ router.patch(
       );
     }
     const pedido = await store.updateOrderEstado(req.params.id, estado);
+    // Al anular (o eliminar) un documento, avisar al personal involucrado.
+    if ((estado === 'anulado' || estado === 'eliminado') && actual.estado !== estado) {
+      eventos
+        .pedidoAnulado({
+          orderId: pedido?.id ?? actual.id,
+          numero: pedido?.numero ?? actual.numero,
+          tipo: pedido?.tipo ?? actual.tipo
+        })
+        .catch((e) => console.warn('[notif] anulado:', e.message));
+    }
     res.json({ pedido });
   })
 );

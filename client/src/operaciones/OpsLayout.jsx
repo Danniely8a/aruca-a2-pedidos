@@ -4,6 +4,7 @@ import Logo from '../components/Logo.jsx';
 import { useOpsAuth } from './OpsAuthContext.jsx';
 import { opsApi } from './api.js';
 import PasskeyPrompt from '../auth/PasskeyPrompt.jsx';
+import NotificationBell from '../notifications/NotificationBell.jsx';
 
 export default function OpsLayout() {
   const { user, logout, sugerirPasskey, descartarSugerenciaPasskey } = useOpsAuth();
@@ -106,6 +107,7 @@ export default function OpsLayout() {
           </button>
           <div className="topbar-title">Operaciones de almacén</div>
           <span className="ops-topbar-badge">ALMACÉN</span>
+          <NotificationBell />
         </header>
 
         <main className="content">

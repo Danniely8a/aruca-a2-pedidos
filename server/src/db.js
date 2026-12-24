@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { config } from './config.js';
 import { ensureSecuritySchema } from './securitySchema.js';
+import { ensureNotificationSchema } from './notificationSchema.js';
 
 const { Pool } = pg;
 
@@ -250,4 +251,7 @@ export async function ensureAppSchema() {
 
   // Capa de sesiones persistentes, passkeys y bloqueo (tablas propias app_auth_*).
   await ensureSecuritySchema().catch((e) => console.warn('[auth_schema]', e.message));
+
+  // Tablas de notificaciones (campana + dispositivos push) — app_notifications, app_push_*.
+  await ensureNotificationSchema().catch((e) => console.warn('[notif_schema]', e.message));
 }

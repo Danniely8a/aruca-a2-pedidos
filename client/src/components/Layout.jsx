@@ -7,6 +7,7 @@ import InstallApp from './InstallApp.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import PasskeyPrompt from '../auth/PasskeyPrompt.jsx';
+import NotificationBell from '../notifications/NotificationBell.jsx';
 
 export default function Layout() {
   const { user, logout, sugerirPasskey, descartarSugerenciaPasskey } = useAuth();
@@ -98,6 +99,7 @@ export default function Layout() {
           </button>
           <div className="topbar-title">Sistema A2 · Pedidos externos</div>
           <ServerStatus />
+          <NotificationBell />
           <button className="btn btn-primary" onClick={() => navigate('/pedido')}>
             Montar documento
             {cart.count > 0 && <span className="badge badge-light">{cart.count}</span>}
